@@ -1,38 +1,35 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 380 100" width="100%" height="100%">
   <defs>
-    <linearGradient id="fxtLogoGrad" x1="0%" y1="100%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#10B981" />
-      <stop offset="50%" stop-color="#14B8A6" />
+    <linearGradient id="fxtCrestGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#059669" />
+      <stop offset="50%" stop-color="#10B981" />
       <stop offset="100%" stop-color="#38BDF8" />
     </linearGradient>
-    <linearGradient id="fxtPlate" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#151B2B" />
+    <linearGradient id="fxtFacetGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1E293B" />
       <stop offset="100%" stop-color="#090D16" />
     </linearGradient>
-    <filter id="fxtGlowSm" x="-20%" y="-20%" width="140%" height="140%">
+    <filter id="fxtCrestGlow" x="-20%" y="-20%" width="140%" height="140%">
       <feGaussianBlur stdDeviation="2.5" result="blur" />
       <feComposite in="SourceGraphic" in2="blur" operator="over" />
     </filter>
   </defs>
 
-  <!-- Left Icon Mark -->
+  <!-- Left Geometric Crest Emblem (Pure Graphic, No Letters) -->
   <g transform="translate(6, 6)">
-    <rect x="0" y="0" width="88" height="88" rx="22" fill="url(#fxtPlate)" stroke="url(#fxtLogoGrad)" stroke-width="2.5" stroke-opacity="0.65" />
-    <circle cx="46" cy="44" r="26" fill="#10B981" opacity="0.14" filter="url(#fxtGlowSm)" />
-    <path d="M 20 62 V 26 H 44" fill="none" stroke="#FFFFFF" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" />
-    <path d="M 20 44 H 38" fill="none" stroke="#FFFFFF" stroke-width="6.5" stroke-linecap="round" />
-    <path d="M 45 62 L 68 26" fill="none" stroke="url(#fxtLogoGrad)" stroke-width="7" stroke-linecap="round" filter="url(#fxtGlowSm)" />
-    <path d="M 47 34 L 66 62" fill="none" stroke="#38BDF8" stroke-width="6" stroke-linecap="round" opacity="0.9" />
-    <polygon points="71,22 59,25 68,34" fill="#38BDF8" />
+    <rect x="0" y="0" width="88" height="88" rx="22" fill="url(#fxtFacetGrad)" stroke="url(#fxtCrestGrad)" stroke-width="2.5" stroke-opacity="0.7" />
+    <polygon points="44,12 72,30 62,68 44,78 26,68 16,30" fill="#0F172A" stroke="url(#fxtCrestGrad)" stroke-width="2" stroke-opacity="0.55" />
+    <polyline points="18,52 33,52 40,33 49,56 59,29 69,29" fill="none" stroke="url(#fxtCrestGrad)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" filter="url(#fxtCrestGlow)" />
+    <polygon points="73,25 61,25 69,36" fill="#38BDF8" />
   </g>
 
   <!-- Right Typography Wordmark -->
   <g transform="translate(110, 20)">
     <text x="0" y="34" font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif" font-weight="900" font-size="28" fill="#FFFFFF" letter-spacing="1.5">
-      FX <tspan fill="url(#fxtLogoGrad)">TRADE</tspan>
+      FX <tspan fill="url(#fxtCrestGrad)">TRADE</tspan>
     </text>
     <text x="0" y="55" font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif" font-weight="700" font-size="9" fill="#38BDF8" letter-spacing="3" opacity="0.9">
-      INSTITUTIONAL OPTIONS
+      SMART TRADING PLATFORM
     </text>
   </g>
 </svg>

@@ -104,56 +104,43 @@ export const FXTradeLogo: React.FC<FXTradeLogoProps> = ({
             width="92"
             height="92"
             rx="24"
-            fill="#0d121d"
+            fill="#0b101b"
             stroke={`url(#${gradId})`}
             strokeWidth="2.8"
             strokeOpacity="0.65"
           />
 
+          {/* Geometric Shield Crest (Pure Graphic Emblem, No Letters) */}
+          <polygon
+            points="50,14 82,34 71,74 50,86 29,74 18,34"
+            fill="#111827"
+            stroke={`url(#${gradId})`}
+            strokeWidth="2.2"
+            strokeOpacity="0.55"
+          />
+
           {/* Ambient Glow */}
           <circle
-            cx="52"
+            cx="50"
             cy="50"
-            r="28"
+            r="24"
             fill={isAdmin ? '#F59E0B' : isManager ? '#0EA5E9' : '#10B981'}
             opacity="0.16"
             filter={`url(#${glowId})`}
           />
 
-          {/* Geometric FX Monogram + Breakout Pulse */}
-          <path
-            d="M 24 70 V 30 H 49"
-            fill="none"
-            stroke="#FFFFFF"
-            strokeWidth="6.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          <path
-            d="M 24 49 H 43"
-            fill="none"
-            stroke="#FFFFFF"
-            strokeWidth="6.5"
-            strokeLinecap="round"
-          />
-          <path
-            d="M 51 70 L 76 30"
+          {/* Ascending Market Pulse & Breakout Arrow */}
+          <polyline
+            points="21,58 38,58 46,38 56,62 67,33 77,33"
             fill="none"
             stroke={`url(#${gradId})`}
-            strokeWidth="7"
+            strokeWidth="5.8"
             strokeLinecap="round"
+            strokeLinejoin="round"
             filter={`url(#${glowId})`}
           />
-          <path
-            d="M 53 39 L 74 70"
-            fill="none"
-            stroke={accentColor}
-            strokeWidth="6"
-            strokeLinecap="round"
-            opacity="0.9"
-          />
           <polygon
-            points="79,26 67,29 76,38"
+            points="81,29 69,29 77,40"
             fill={accentColor}
           />
         </svg>

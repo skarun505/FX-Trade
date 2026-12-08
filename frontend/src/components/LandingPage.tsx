@@ -120,15 +120,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
           <div className="flex items-center space-x-2.5">
-            <FXTradeLogo size="sm" />
-            <div>
-              <span className="text-lg font-black tracking-tight block leading-none">
-                FX <span className="text-emerald-400">TRADE</span>
-              </span>
-              <span className="text-[10px] font-bold text-gray-400 tracking-widest uppercase">
-                Institutional Options
-              </span>
-            </div>
+            <FXTradeLogo size="md" showText={true} subtitle="Smart Trading Platform" />
           </div>
 
           <nav className="hidden lg:flex items-center space-x-6 text-xs font-bold">
@@ -469,7 +461,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               Account Tiers
             </span>
             <h2 className="text-2xl sm:text-3xl font-black">
-              Grow from Standard to VIP Institutional Desk
+              Grow from Standard to VIP Trading Desk
             </h2>
           </div>
 
