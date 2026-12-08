@@ -1,22 +1,24 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense, lazy } from 'react';
 import { TradingProvider, useTrading } from './context/TradingContext';
 import { Header } from './components/Header';
 import { TradingChart } from './components/TradingChart';
 import { OrderPanel } from './components/OrderPanel';
 import { TradesDrawer } from './components/TradesDrawer';
 import { AssetSelectorModal } from './components/AssetSelectorModal';
-import { CashierModal } from './components/CashierModal';
 import { LeaderboardModal } from './components/LeaderboardModal';
 import { CurrencySwitcherModal } from './components/CurrencySwitcherModal';
 import { TradeResultModal } from './components/TradeResultModal';
 import { MobileNavBar } from './components/MobileNavBar';
-import { AdminDashboard } from './components/AdminDashboard';
-import { ManagerDashboard } from './components/ManagerDashboard';
 import { LoginPage } from './components/LoginPage';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { KycModal } from './components/KycModal';
 import { ProfileModal } from './components/ProfileModal';
 import { LegalPages } from './components/LegalPages';
+
+const CashierModal = lazy(() => import('./components/CashierModal').then((m) => ({ default: m.CashierModal })));
+const AdminDashboard = lazy(() => import('./components/AdminDashboard').then((m) => ({ default: m.AdminDashboard })));
+const ManagerDashboard = lazy(() => import('./components/ManagerDashboard').then((m) => ({ default: m.ManagerDashboard })));
+const LandingPage = lazy(() => import('./components/LandingPage').then((m) => ({ default: m.LandingPage })));
 
 const MainLayout: React.FC = () => {
   const [isAssetModalOpen, setIsAssetModalOpen] = useState(false);
@@ -98,14 +100,16 @@ const MainLayout: React.FC = () => {
       />
 
       <ErrorBoundary fallbackTitle="Payment Cashier">
-        <CashierModal
-          isOpen={isCashierModalOpen}
-          onClose={() => setIsCashierModalOpen(false)}
-          onOpenKycModal={() => {
-            setIsCashierModalOpen(false);
-            setIsKycModalOpen(true);
-          }}
-        />
+        <Suspense fallback={null}>
+          <CashierModal
+            isOpen={isCashierModalOpen}
+            onClose={() => setIsCashierModalOpen(false)}
+            onOpenKycModal={() => {
+              setIsCashierModalOpen(false);
+              setIsKycModalOpen(true);
+            }}
+          />
+        </Suspense>
       </ErrorBoundary>
 
       <LeaderboardModal
@@ -252,7 +256,9 @@ export const App: React.FC = () => {
     return (
       <TradingProvider>
         <ErrorBoundary fallbackTitle="Admin Portal">
-          <AdminDashboard />
+          <Suspense fallback={<div className="min-h-screen bg-[#0b0e16] flex items-center justify-center text-emerald-400 text-xs font-bold">Loading Admin Portal...</div>}>
+            <AdminDashboard />
+          </Suspense>
         </ErrorBoundary>
       </TradingProvider>
     );
@@ -272,23 +278,39 @@ export const App: React.FC = () => {
     return (
       <TradingProvider>
         <ErrorBoundary fallbackTitle="Manager Desk">
-          <ManagerDashboard />
+          <Suspense fallback={<div className="min-h-screen bg-[#0b0e16] flex items-center justify-center text-sky-400 text-xs font-bold">Loading Manager Desk...</div>}>
+            <ManagerDashboard />
+          </Suspense>
         </ErrorBoundary>
       </TradingProvider>
     );
   }
 
-  // ================= 3. TRADER TERMINAL SLUG (/ or /login) =================
-  if (!traderUser || currentPath === '/login' || currentPath === '/register') {
-    // If user is not logged in and typed an arbitrary URL (like /co), cleanly normalize URL to /login
-    if (!traderUser && currentPath !== '/login' && currentPath !== '/register') {
-      window.history.replaceState({}, '', '/login');
+  // ================= 3. TRADER LANDING PAGE & AUTH SLUGS (/ , /login , /register) =================
+  if (!traderUser) {
+    if (currentPath === '/login' || currentPath === '/register') {
+      return (
+        <LoginPage
+          mode="TRADER"
+          initialTab={currentPath === '/register' ? 'REGISTER' : 'LOGIN'}
+          onBackToHome={() => navigateTo('/')}
+          onLoginSuccess={handleTraderLoginSuccess}
+        />
+      );
     }
+
+    if (currentPath !== '/') {
+      window.history.replaceState({}, '', '/');
+    }
+
     return (
-      <LoginPage
-        mode="TRADER"
-        onLoginSuccess={handleTraderLoginSuccess}
-      />
+      <Suspense fallback={<div className="min-h-screen bg-[#0b0e16] flex items-center justify-center text-emerald-400 text-xs font-bold">Loading FX Trade...</div>}>
+        <LandingPage
+          onSignIn={() => navigateTo('/login')}
+          onSignUp={() => navigateTo('/register')}
+          onNavigateLegal={(path) => navigateTo(path)}
+        />
+      </Suspense>
     );
   }
 

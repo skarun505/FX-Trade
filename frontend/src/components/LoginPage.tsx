@@ -26,9 +26,16 @@ interface LoginPageProps {
   onLoginSuccess: (user: any) => void;
   onContinueAsGuest?: () => void;
   mode?: 'TRADER' | 'MANAGER' | 'ADMIN';
+  initialTab?: 'LOGIN' | 'REGISTER';
+  onBackToHome?: () => void;
 }
 
-export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, mode = 'TRADER' }) => {
+export const LoginPage: React.FC<LoginPageProps> = ({
+  onLoginSuccess,
+  mode = 'TRADER',
+  initialTab = 'LOGIN',
+  onBackToHome,
+}) => {
   const [theme, setTheme] = useState<Theme>(() => (localStorage.getItem('quotex_theme') as Theme) || 'dark');
   const isLight = theme === 'light';
 
@@ -44,6 +51,21 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, mode = 'TR
   const [rememberMe, setRememberMe] = useState(true);
 
   // Email OTP Login States (Unlocked only after 5 failed password attempts)
+  const [portalTab, setPortalTab] = useState<'LOGIN' | 'REGISTER'>(initialTab);
+  const [regName, setRegName] = useState('');
+  const [regEmail, setRegEmail] = useState('');
+  const [regPhone, setRegPhone] = useState('');
+  const [regPassword, setRegPassword] = useState('');
+  const [regCurrency, setRegCurrency] = useState<'INR' | 'USD'>('INR');
+  const [regStep, setRegStep] = useState<'FORM' | 'OTP'>('FORM');
+  const [regOtpCode, setRegOtpCode] = useState('');
+  const [regNotice, setRegNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    setPortalTab(initialTab);
+    setErrorMsg(null);
+  }, [initialTab]);
+
   const [authMethod, setAuthMethod] = useState<'PASSWORD' | 'OTP'>('PASSWORD');
   const [otpStep, setOtpStep] = useState<'INPUT_EMAIL' | 'ENTER_OTP'>('INPUT_EMAIL');
   const [loginOtpCode, setLoginOtpCode] = useState('');
@@ -244,6 +266,77 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, mode = 'TR
     window.dispatchEvent(new PopStateEvent('popstate'));
   };
 
+  const handleSendRegisterOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    setRegNotice(null);
+
+    if (!regName.trim() || !regEmail.trim().includes('@') || regPassword.length < 6) {
+      setErrorMsg('Please enter your Full Name, a valid Email, and a Password (min 6 characters).');
+      return;
+    }
+
+    setIsLoading(true);
+    try {
+      const res = await fetch(apiUrl('/api/auth/send-register-otp'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: regName.trim(),
+          email: regEmail.trim().toLowerCase(),
+          phone: regPhone.trim() || undefined,
+          password: regPassword,
+          currency: regCurrency,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setErrorMsg(data.error || 'Could not send verification OTP.');
+      } else {
+        setRegNotice(data.message || 'Verification code sent to your email.');
+        setRegStep('OTP');
+      }
+    } catch {
+      setErrorMsg('Unable to reach server. Please try again.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleVerifyRegisterOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    if (regOtpCode.trim().length < 6) {
+      setErrorMsg('Please enter the 6-digit verification code sent to your email.');
+      return;
+    }
+
+    setIsLoading(true);
+    try {
+      const res = await fetch(apiUrl('/api/auth/verify-register-otp'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: regEmail.trim().toLowerCase(),
+          otp: regOtpCode.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success || !data.user) {
+        setErrorMsg(data.error || 'Invalid verification code.');
+      } else {
+        if (data.token) {
+          localStorage.setItem('quotex_session_token', data.token);
+        }
+        onLoginSuccess(data.user);
+      }
+    } catch {
+      setErrorMsg('Unable to verify OTP. Please try again.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   return (
     <div
       className={`fixed inset-0 h-[100dvh] w-full flex flex-col justify-between overflow-y-auto overscroll-y-contain touch-pan-y z-50 selection:bg-emerald-500 selection:text-white font-sans transition-colors duration-200 pb-16 ${
@@ -288,6 +381,19 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, mode = 'TR
               }`}
             >
               Manager Desk →
+            </button>
+          )}
+
+          {mode === 'TRADER' && onBackToHome && (
+            <button
+              onClick={onBackToHome}
+              className={`text-xs font-bold px-3 py-2 rounded-xl border transition ${
+                isLight
+                  ? 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                  : 'bg-white/5 border-white/10 text-gray-300 hover:text-white'
+              }`}
+            >
+              ← Home
             </button>
           )}
 
@@ -362,6 +468,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, mode = 'TR
                   ? 'Master Administrator Sign In' 
                   : mode === 'MANAGER' 
                   ? 'Operations Desk Sign In' 
+                  : portalTab === 'REGISTER'
+                  ? 'Create Your FX Trade Account'
                   : 'Sign In to Your Account'}
               </h1>
               <p className={`text-xs mt-1 ${isLight ? 'text-slate-500' : 'text-gray-400'}`}>
@@ -369,8 +477,45 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, mode = 'TR
                   ? 'Enter administrator credentials for liquidity & platform management'
                   : mode === 'MANAGER'
                   ? 'Enter manager credentials for cashier settlements & client servicing'
+                  : portalTab === 'REGISTER'
+                  ? 'Register in seconds with Email OTP and start with ₹7,00,000 Demo funds'
                   : 'Enter your Email ID or Registered Mobile Number and Password'}
               </p>
+
+              {mode === 'TRADER' && (
+                <div className={`mt-4 grid grid-cols-2 p-1 rounded-xl border ${
+                  isLight ? 'bg-slate-100 border-slate-200' : 'bg-[#0c1019] border-[#262e45]'
+                }`}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPortalTab('LOGIN');
+                      setErrorMsg(null);
+                    }}
+                    className={`py-2 rounded-lg text-xs font-black transition ${
+                      portalTab === 'LOGIN'
+                        ? 'bg-emerald-500 text-slate-950 shadow'
+                        : isLight ? 'text-slate-600 hover:text-slate-900' : 'text-gray-400 hover:text-white'
+                    }`}
+                  >
+                    Sign In
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPortalTab('REGISTER');
+                      setErrorMsg(null);
+                    }}
+                    className={`py-2 rounded-lg text-xs font-black transition ${
+                      portalTab === 'REGISTER'
+                        ? 'bg-emerald-500 text-slate-950 shadow'
+                        : isLight ? 'text-slate-600 hover:text-slate-900' : 'text-gray-400 hover:text-white'
+                    }`}
+                  >
+                    Sign Up (Free)
+                  </button>
+                </div>
+              )}
             </div>
 
             <div className="p-6 sm:p-7 space-y-4">
@@ -428,7 +573,135 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, mode = 'TR
                 </div>
               )}
 
-              {authMethod === 'OTP' && mode === 'TRADER' ? (
+              {mode === 'TRADER' && portalTab === 'REGISTER' ? (
+                regStep === 'FORM' ? (
+                  <form onSubmit={handleSendRegisterOtp} className="space-y-3.5">
+                    <div>
+                      <label className={`text-xs font-bold block mb-1 ${isLight ? 'text-slate-700' : 'text-gray-300'}`}>
+                        Full Name *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={regName}
+                        onChange={(e) => setRegName(e.target.value)}
+                        placeholder="e.g. Rahul Sharma"
+                        className={`w-full border rounded-xl px-3.5 py-2.5 text-sm font-semibold focus:outline-none ${
+                          isLight ? 'bg-slate-50 border-slate-300 text-slate-900' : 'bg-[#0e121b] border-[#293246] text-white'
+                        }`}
+                      />
+                    </div>
+                    <div>
+                      <label className={`text-xs font-bold block mb-1 ${isLight ? 'text-slate-700' : 'text-gray-300'}`}>
+                        Email Address *
+                      </label>
+                      <input
+                        type="email"
+                        required
+                        value={regEmail}
+                        onChange={(e) => setRegEmail(e.target.value)}
+                        placeholder="you@example.com"
+                        className={`w-full border rounded-xl px-3.5 py-2.5 text-sm font-semibold focus:outline-none ${
+                          isLight ? 'bg-slate-50 border-slate-300 text-slate-900' : 'bg-[#0e121b] border-[#293246] text-white'
+                        }`}
+                      />
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className={`text-xs font-bold block mb-1 ${isLight ? 'text-slate-700' : 'text-gray-300'}`}>
+                          Mobile Number
+                        </label>
+                        <input
+                          type="tel"
+                          value={regPhone}
+                          onChange={(e) => setRegPhone(e.target.value)}
+                          placeholder="+91 9876543210"
+                          className={`w-full border rounded-xl px-3.5 py-2.5 text-sm font-semibold focus:outline-none ${
+                            isLight ? 'bg-slate-50 border-slate-300 text-slate-900' : 'bg-[#0e121b] border-[#293246] text-white'
+                          }`}
+                        />
+                      </div>
+                      <div>
+                        <label className={`text-xs font-bold block mb-1 ${isLight ? 'text-slate-700' : 'text-gray-300'}`}>
+                          Wallet Currency
+                        </label>
+                        <select
+                          value={regCurrency}
+                          onChange={(e) => setRegCurrency(e.target.value as 'INR' | 'USD')}
+                          className={`w-full border rounded-xl px-3 py-2.5 text-sm font-bold focus:outline-none ${
+                            isLight ? 'bg-slate-50 border-slate-300 text-slate-900' : 'bg-[#0e121b] border-[#293246] text-white'
+                          }`}
+                        >
+                          <option value="INR">INR (₹)</option>
+                          <option value="USD">USD ($)</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div>
+                      <label className={`text-xs font-bold block mb-1 ${isLight ? 'text-slate-700' : 'text-gray-300'}`}>
+                        Create Password *
+                      </label>
+                      <input
+                        type="password"
+                        required
+                        minLength={6}
+                        value={regPassword}
+                        onChange={(e) => setRegPassword(e.target.value)}
+                        placeholder="Minimum 6 characters"
+                        className={`w-full border rounded-xl px-3.5 py-2.5 text-sm font-semibold focus:outline-none ${
+                          isLight ? 'bg-slate-50 border-slate-300 text-slate-900' : 'bg-[#0e121b] border-[#293246] text-white'
+                        }`}
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={isLoading}
+                      className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black text-sm shadow-xl shadow-emerald-500/20 transition flex items-center justify-center space-x-2"
+                    >
+                      <span>{isLoading ? 'Sending OTP...' : 'Send Email Verification OTP'}</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
+                  </form>
+                ) : (
+                  <form onSubmit={handleVerifyRegisterOtp} className="space-y-4">
+                    {regNotice && (
+                      <div className="bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-xs p-3 rounded-xl">
+                        {regNotice}
+                      </div>
+                    )}
+                    <div>
+                      <label className={`text-xs font-bold block mb-1.5 ${isLight ? 'text-slate-700' : 'text-gray-300'}`}>
+                        Enter 6-Digit Email OTP *
+                      </label>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={6}
+                        value={regOtpCode}
+                        onChange={(e) => setRegOtpCode(e.target.value.replace(/\D/g, ''))}
+                        placeholder="123456"
+                        className={`w-full border rounded-xl px-4 py-3 text-center text-lg font-mono font-black tracking-[0.4em] focus:outline-none ${
+                          isLight ? 'bg-slate-50 border-slate-300 text-slate-900' : 'bg-[#0e121b] border-[#293246] text-white'
+                        }`}
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={isLoading}
+                      className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 font-black text-sm shadow-xl shadow-emerald-500/20"
+                    >
+                      {isLoading ? 'Verifying...' : 'Verify & Create Account'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRegStep('FORM')}
+                      className="w-full text-xs font-bold text-gray-400 hover:text-white"
+                    >
+                      ← Edit Registration Details
+                    </button>
+                  </form>
+                )
+              ) : authMethod === 'OTP' && mode === 'TRADER' ? (
                 /* Email OTP Login Flow */
                 otpStep === 'INPUT_EMAIL' ? (
                   <form onSubmit={handleSendLoginOtp} className="space-y-4">

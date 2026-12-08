@@ -30,10 +30,10 @@ class EmailService {
     this.config = {
       smtpHost: process.env.BREVO_SMTP_HOST || 'smtp-relay.brevo.com',
       smtpPort: Number(process.env.BREVO_SMTP_PORT) || 587,
-      smtpUser: process.env.BREVO_SMTP_USER || 'c341fb001@smtp-brevo.com',
+      smtpUser: process.env.BREVO_SMTP_USER || '',
       smtpPass: process.env.BREVO_SMTP_PASS || '',
       apiKey: process.env.BREVO_API_KEY || '',
-      senderEmail: process.env.SENDER_EMAIL || 'support.fxtrade@gmail.com',
+      senderEmail: process.env.SENDER_EMAIL || 'fxtrade.supportteam@gmail.com',
       senderName: process.env.SENDER_NAME || 'FX Trade Official Desk',
     };
   }

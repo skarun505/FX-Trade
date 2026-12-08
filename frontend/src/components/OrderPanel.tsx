@@ -16,6 +16,25 @@ const DURATION_PRESETS = [
 export const OrderPanel: React.FC = () => {
   const { selectedAsset, placeTrade, account, theme, sentiment } = useTrading();
   const [duration, setDuration] = useState<number>(30);
+  const [confirmBeforeTrade, setConfirmBeforeTrade] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('fxt_confirm_trade') === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const [pendingDirection, setPendingDirection] = useState<'UP' | 'DOWN' | null>(null);
+
+  const toggleConfirmBeforeTrade = () => {
+    setConfirmBeforeTrade((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('fxt_confirm_trade', String(next));
+      } catch {}
+      setPendingDirection(null);
+      return next;
+    });
+  };
 
   const isLight = theme === 'light';
   const curr = CURRENCY_CONFIGS[account.currency] || CURRENCY_CONFIGS.USD;
@@ -74,6 +93,11 @@ export const OrderPanel: React.FC = () => {
 
   const handleTrade = (direction: 'UP' | 'DOWN') => {
     if (isInsufficient) return;
+    if (confirmBeforeTrade && pendingDirection !== direction) {
+      setPendingDirection(direction);
+      return;
+    }
+    setPendingDirection(null);
     const finalAmount = Math.max(1, Number(amount.toFixed(2)));
     placeTrade(direction, finalAmount, duration);
   };
@@ -455,11 +479,33 @@ export const OrderPanel: React.FC = () => {
             </button>
           </div>
 
-          {/* Projected Profit Tag */}
-          <div className="bg-emerald-500/10 border border-emerald-500/30 text-emerald-500 text-[10px] font-bold px-2 py-1.5 rounded-xl text-center flex-shrink-0">
-            +{payout}%
-          </div>
+          {/* Projected Profit Tag & Safe Confirm Toggle */}
+          <button
+            type="button"
+            onClick={toggleConfirmBeforeTrade}
+            className={`text-[10px] font-bold px-2 py-1.5 rounded-xl border text-center flex-shrink-0 transition ${
+              confirmBeforeTrade
+                ? 'bg-amber-500/20 border-amber-500/40 text-amber-400'
+                : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-500'
+            }`}
+            title="Toggle 2-tap trade confirmation guard"
+          >
+            {confirmBeforeTrade ? '🛡 Guard' : `+${payout}%`}
+          </button>
         </div>
+
+        {pendingDirection && (
+          <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-[11px] font-bold text-amber-300">
+            <span>Tap {pendingDirection} again to confirm {formatCurrency(amount, account.currency)}</span>
+            <button
+              type="button"
+              onClick={() => setPendingDirection(null)}
+              className="text-rose-400 hover:text-rose-300 underline"
+            >
+              Cancel
+            </button>
+          </div>
+        )}
 
         {/* Warning if insufficient funds */}
         {isInsufficient && (
@@ -505,7 +551,7 @@ export const OrderPanel: React.FC = () => {
           <button
             disabled={isInsufficient}
             onClick={() => handleTrade('UP')}
-            className="bg-[#00c679] hover:bg-[#00e089] active:bg-[#00a866] disabled:opacity-50 text-white font-black py-2.5 sm:py-3 px-3 rounded-xl flex items-center justify-between shadow-lg shadow-emerald-500/20 active:scale-[0.97] transition touch-manipulation"
+            className="min-h-[48px] bg-[#00c679] hover:bg-[#00e089] active:bg-[#00a866] disabled:opacity-50 text-white font-black py-3 px-3.5 rounded-2xl flex items-center justify-between shadow-lg shadow-emerald-500/20 active:scale-[0.97] transition touch-manipulation"
           >
             <div className="flex items-center space-x-1.5">
               <ArrowUp className="w-5 h-5 stroke-[3]" />
@@ -522,7 +568,7 @@ export const OrderPanel: React.FC = () => {
           <button
             disabled={isInsufficient}
             onClick={() => handleTrade('DOWN')}
-            className="bg-[#ff3d5a] hover:bg-[#ff546e] active:bg-[#e62a47] disabled:opacity-50 text-white font-black py-2.5 sm:py-3 px-3 rounded-xl flex items-center justify-between shadow-lg shadow-rose-500/20 active:scale-[0.97] transition touch-manipulation"
+            className="min-h-[48px] bg-[#ff3d5a] hover:bg-[#ff546e] active:bg-[#e62a47] disabled:opacity-50 text-white font-black py-3 px-3.5 rounded-2xl flex items-center justify-between shadow-lg shadow-rose-500/20 active:scale-[0.97] transition touch-manipulation"
           >
             <div className="flex items-center space-x-1.5">
               <ArrowDown className="w-5 h-5 stroke-[3]" />

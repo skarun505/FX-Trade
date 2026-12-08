@@ -22,7 +22,13 @@ export class AdminManager extends EventEmitter {
     accountType: 'Current Account',
     branchName: 'Corporate Banking Branch',
     instructions: '1. Transfer funds via IMPS, NEFT, RTGS or UPI to the official company account above.\n2. Note down the 12-digit UTR / Reference number.\n3. Upload clear screenshot showing complete 12-digit UTR/Reference number for instant verification.',
-    minDepositINR: 500,
+    minDepositINR: 950,
+    minDepositUSD: 10,
+    minWithdrawalINR: 2500,
+    cryptoMinINR: 100000,
+    cryptoEnabled: true,
+    usdtTrc20Address: '',
+    usdtBep20Address: '',
     updatedAt: Date.now(),
     updatedBy: 'System Desk',
   };
@@ -316,6 +322,15 @@ export class AdminManager extends EventEmitter {
       kycData: user.kycData,
       aadhaarNumber: user.aadhaarNumber,
       savedBankDetails: user.savedBankDetails,
+      requiredDepositTurnover: user.requiredDepositTurnover,
+      completedDepositTurnover: user.completedDepositTurnover,
+      lockedBonusBalance: user.lockedBonusBalance,
+      requiredBonusTurnover: user.requiredBonusTurnover,
+      completedBonusTurnover: user.completedBonusTurnover,
+      referralCode: user.referralCode,
+      referredBy: user.referredBy,
+      dailyStreak: user.dailyStreak,
+      lastCheckInDate: user.lastCheckInDate,
     }).catch((e) => console.error('[Supabase] Failed to persist user auth:', e.message));
   }
 
@@ -526,6 +541,15 @@ export class AdminManager extends EventEmitter {
             savedBankDetails: effectiveBank,
             customRiskSettings: effectiveRisk,
             vipLevel: AdminManager.calculateVipLevel(realBal, userCurrency),
+            requiredDepositTurnover: auth?.requiredDepositTurnover ?? existing?.requiredDepositTurnover ?? 0,
+            completedDepositTurnover: auth?.completedDepositTurnover ?? existing?.completedDepositTurnover ?? 0,
+            lockedBonusBalance: auth?.lockedBonusBalance ?? existing?.lockedBonusBalance ?? 0,
+            requiredBonusTurnover: auth?.requiredBonusTurnover ?? existing?.requiredBonusTurnover ?? 0,
+            completedBonusTurnover: auth?.completedBonusTurnover ?? existing?.completedBonusTurnover ?? 0,
+            referralCode: auth?.referralCode ?? existing?.referralCode ?? `FXT-${String(u.id).slice(-6).toUpperCase()}`,
+            referredBy: auth?.referredBy ?? existing?.referredBy,
+            dailyStreak: auth?.dailyStreak ?? existing?.dailyStreak ?? 0,
+            lastCheckInDate: auth?.lastCheckInDate ?? existing?.lastCheckInDate,
           };
 
           if (merged.id === 'usr_admin_001') {
@@ -870,13 +894,72 @@ export class AdminManager extends EventEmitter {
     SupabaseDb.savePlatformMetrics({ totalVolumeUSD: this.totalVolumeUSD }).catch(() => {});
   }
 
+  public recordRealTradeTurnover(userId: string, stakeAmount: number) {
+    const user = this.users.get(userId);
+    if (!user || stakeAmount <= 0) return;
+
+    user.completedDepositTurnover = Number(((user.completedDepositTurnover || 0) + stakeAmount).toFixed(2));
+
+    if ((user.requiredBonusTurnover || 0) > 0) {
+      user.completedBonusTurnover = Number(((user.completedBonusTurnover || 0) + stakeAmount).toFixed(2));
+      if ((user.lockedBonusBalance || 0) > 0 && user.completedBonusTurnover >= (user.requiredBonusTurnover || 0)) {
+        user.lockedBonusBalance = 0;
+      }
+    }
+
+    this.emit('user_updated', user);
+    this.persistUser(user);
+  }
+
+  public claimDailyStreak(userId: string): { success: boolean; dailyStreak: number; bonusAwarded: number; message: string } {
+    const user = this.users.get(userId);
+    if (!user) return { success: false, dailyStreak: 0, bonusAwarded: 0, message: 'User not found' };
+
+    const today = new Date().toISOString().slice(0, 10);
+    if (user.lastCheckInDate === today) {
+      return {
+        success: false,
+        dailyStreak: user.dailyStreak || 1,
+        bonusAwarded: 0,
+        message: 'You have already claimed today\'s check-in streak!',
+      };
+    }
+
+    const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+    const nextStreak = user.lastCheckInDate === yesterday ? (user.dailyStreak || 0) + 1 : 1;
+    user.dailyStreak = nextStreak;
+    user.lastCheckInDate = today;
+
+    // Award small demo practice boost or 3x-wagered real bonus on 7-day milestone
+    let bonusAwarded = 0;
+    if (nextStreak % 7 === 0) {
+      bonusAwarded = user.currency === 'USD' ? 5 : 250;
+      user.realBalance = Number((user.realBalance + bonusAwarded).toFixed(2));
+      user.lockedBonusBalance = Number(((user.lockedBonusBalance || 0) + bonusAwarded).toFixed(2));
+      user.requiredBonusTurnover = Number(((user.requiredBonusTurnover || 0) + bonusAwarded * 3).toFixed(2));
+    }
+
+    this.emit('user_updated', user);
+    this.persistUser(user);
+    return {
+      success: true,
+      dailyStreak: nextStreak,
+      bonusAwarded,
+      message: bonusAwarded > 0
+        ? `7-Day Streak! +${user.currency} ${bonusAwarded} Bonus credited (3x wagering applies).`
+        : `Day ${nextStreak} check-in recorded! Reach Day 7 for a bonus reward.`,
+    };
+  }
+
   public getAllAccounts(): UserAccount[] {
     return Array.from(this.users.values());
   }
 
   public getUsers(): UserAccount[] {
-    // Only client traders - strictly exclude ADMIN and MANAGER accounts!
-    return Array.from(this.users.values()).filter((u) => u.role === 'TRADER');
+    // Only client traders - strictly exclude ADMIN, MANAGER, and sandbox demo account (usr_quotex_vip_99)!
+    return Array.from(this.users.values()).filter(
+      (u) => u.role === 'TRADER' && u.id !== 'usr_quotex_vip_99'
+    );
   }
 
   public getUser(userId: string): UserAccount | undefined {
@@ -1264,6 +1347,7 @@ export class AdminManager extends EventEmitter {
     return this.transactions
       .filter(
         (t) =>
+          t.userId !== 'usr_quotex_vip_99' &&
           !['SYSTEM_SETTINGS', 'USER_TOMBSTONE', 'USER_BANK_DETAILS', 'USER_AUTH', 'AUDIT_LOG'].includes(t.type) &&
           !t.id.startsWith('sys_') &&
           !t.id.startsWith('tombstone_') &&
@@ -1346,25 +1430,44 @@ export class AdminManager extends EventEmitter {
     const USD_INR_RATE = 95.0;
     const user = this.users.get(tx.userId);
     if (user && tx.type === 'DEPOSIT') {
-      let creditedInTxCurrency = tx.amount;
+      let bonusInTxCurrency = 0;
       if (tx.promoCode) {
         const usdEquiv = tx.amountUSD || (tx.currency === 'INR' ? tx.amount / USD_INR_RATE : tx.amount);
-        const cpnRes = this.validateCoupon(tx.promoCode, usdEquiv);
+        const cpnRes = this.validateCoupon(tx.promoCode, usdEquiv, 'USD');
         if (cpnRes.valid) {
-          const bonusInTxCurrency = tx.currency === 'INR' ? cpnRes.bonus * USD_INR_RATE : cpnRes.bonus;
-          creditedInTxCurrency += bonusInTxCurrency;
+          bonusInTxCurrency = tx.currency === 'INR' ? cpnRes.bonus * USD_INR_RATE : cpnRes.bonus;
+          if (cpnRes.coupon) {
+            cpnRes.coupon.usageCount += 1;
+            SupabaseDb.saveCoupon(cpnRes.coupon);
+            this.saveLocalCoupons();
+          }
         }
       }
 
-      // Convert creditedInTxCurrency to match user's current wallet currency
-      let finalCredited = creditedInTxCurrency;
-      if (user.currency === 'INR' && tx.currency === 'USD') {
-        finalCredited = Number((creditedInTxCurrency * USD_INR_RATE).toFixed(2));
-      } else if (user.currency === 'USD' && tx.currency === 'INR') {
-        finalCredited = Number((creditedInTxCurrency / USD_INR_RATE).toFixed(2));
-      }
+      // Convert principal and bonus to match user's current wallet currency
+      const toUserCurrency = (val: number) => {
+        if (user.currency === 'INR' && tx.currency === 'USD') {
+          return Number((val * USD_INR_RATE).toFixed(2));
+        }
+        if (user.currency === 'USD' && tx.currency === 'INR') {
+          return Number((val / USD_INR_RATE).toFixed(2));
+        }
+        return Number(val.toFixed(2));
+      };
+
+      const principalCredited = toUserCurrency(tx.amount);
+      const bonusCredited = toUserCurrency(bonusInTxCurrency);
+      const finalCredited = Number((principalCredited + bonusCredited).toFixed(2));
 
       user.realBalance = Number((user.realBalance + finalCredited).toFixed(2));
+      // 1x deposit turnover requirement
+      user.requiredDepositTurnover = Number(((user.requiredDepositTurnover || 0) + principalCredited).toFixed(2));
+      // 3x bonus wagering requirement
+      if (bonusCredited > 0) {
+        user.lockedBonusBalance = Number(((user.lockedBonusBalance || 0) + bonusCredited).toFixed(2));
+        user.requiredBonusTurnover = Number(((user.requiredBonusTurnover || 0) + bonusCredited * 3).toFixed(2));
+      }
+
       user.vipLevel = AdminManager.calculateVipLevel(user.realBalance, user.currency);
       const usdAdded = tx.amountUSD || (tx.currency === 'INR' ? tx.amount / USD_INR_RATE : tx.amount);
       user.totalDepositedUSD = Number((user.totalDepositedUSD + usdAdded).toFixed(2));

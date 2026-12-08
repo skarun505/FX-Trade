@@ -1,7 +1,7 @@
 {
-  "name": "binary-trade-app-re",
+  "name": "fx-trade-platform",
   "version": "1.0.0",
-  "description": "Quotex-inspired Binary Options Trading Platform & RE Architecture",
+  "description": "FX Trade Realtime Trading Platform",
   "scripts": {
     "start": "node backend/dist/index.js",
     "start:prod": "node backend/dist/index.js",
@@ -10,7 +10,9 @@
     "dev:frontend": "cd frontend && npm run dev",
     "build": "npm --prefix backend install --include=dev && npm --prefix backend run build && npm --prefix frontend install --include=dev && npm --prefix frontend run build",
     "build:backend": "cd backend && npm run build",
-    "build:frontend": "cd frontend && npm run build"
+    "build:frontend": "cd frontend && npm run build",
+    "typecheck": "npm --prefix backend run typecheck && npm --prefix frontend run typecheck",
+    "test": "npm --prefix backend test"
   },
   "devDependencies": {
     "concurrently": "^9.1.0"

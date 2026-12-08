@@ -569,6 +569,11 @@ export const TradingProvider: React.FC<{ children: React.ReactNode }> = ({ child
                   kycStatus: action.kycStatus !== undefined ? action.kycStatus : (action.isKycVerified === false ? 'NOT_SUBMITTED' : prev.kycStatus),
                   kycData: action.isKycVerified === false ? undefined : prev.kycData,
                   aadhaarNumber: action.isKycVerified === false ? undefined : prev.aadhaarNumber,
+                  requiredDepositTurnover: action.requiredDepositTurnover !== undefined ? action.requiredDepositTurnover : prev.requiredDepositTurnover,
+                  completedDepositTurnover: action.completedDepositTurnover !== undefined ? action.completedDepositTurnover : prev.completedDepositTurnover,
+                  lockedBonusBalance: action.lockedBonusBalance !== undefined ? action.lockedBonusBalance : prev.lockedBonusBalance,
+                  requiredBonusTurnover: action.requiredBonusTurnover !== undefined ? action.requiredBonusTurnover : prev.requiredBonusTurnover,
+                  completedBonusTurnover: action.completedBonusTurnover !== undefined ? action.completedBonusTurnover : prev.completedBonusTurnover,
                 };
                 try {
                   const stored = localStorage.getItem('quotex_trader_user');

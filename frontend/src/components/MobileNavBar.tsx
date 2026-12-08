@@ -30,7 +30,7 @@ export const MobileNavBar: React.FC<MobileNavBarProps> = ({
   ).length;
 
   return (
-    <nav className={`lg:hidden h-14 border-t flex items-center justify-around px-1 z-30 select-none transition-colors duration-200 safe-bottom ${
+    <nav className={`lg:hidden h-16 pb-1 border-t flex items-center justify-around px-1.5 z-30 select-none transition-colors duration-200 safe-bottom ${
       isLight ? 'bg-white border-slate-200 text-slate-600 shadow-lg' : 'bg-[#141824] border-[#2e354b] text-gray-400'
     }`}>
       {/* Trade / Chart Tab */}

@@ -118,7 +118,7 @@ export class SettlementEngine extends EventEmitter {
     // Dynamically simulate live hourly rank shifts every 15 seconds
     setInterval(() => {
       this.refreshLeaderboard();
-    }, 15000);
+    }, 15000).unref();
   }
 
   public setCurrentUserId(userId: string): UserAccount | null {
@@ -321,6 +321,7 @@ export class SettlementEngine extends EventEmitter {
         const volumeUSD = user.currency === 'INR' ? tradeAmount / 95 : tradeAmount;
         this.adminManager.recordTradeVolume(volumeUSD);
       }
+      this.adminManager.recordRealTradeTurnover(user.id, tradeAmount);
     }
     user.totalTrades++;
 
@@ -415,7 +416,7 @@ export class SettlementEngine extends EventEmitter {
   private startChecker() {
     setInterval(() => {
       this.checkSettlements();
-    }, 200);
+    }, 200).unref();
   }
 
   private checkSettlements() {

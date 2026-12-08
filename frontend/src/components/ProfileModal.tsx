@@ -14,6 +14,9 @@ import {
   Copy,
   Check,
   ChevronRight,
+  Flame,
+  Gift,
+  CheckCircle2,
 } from 'lucide-react';
 
 interface ProfileModalProps {
@@ -42,9 +45,41 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
 
   const isLight = theme === 'light';
   const [copiedId, setCopiedId] = useState(false);
+  const [copiedReferral, setCopiedReferral] = useState(false);
   const [isRefilling, setIsRefilling] = useState(false);
+  const [isClaimingStreak, setIsClaimingStreak] = useState(false);
+  const [streakMsg, setStreakMsg] = useState<string | null>(null);
+  const [localStreak, setLocalStreak] = useState<number>(account.dailyStreak || 0);
 
   if (!isOpen) return null;
+
+  const referralCode = account.referralCode || `FXT-${(account.id || 'TRADER').slice(-6).toUpperCase()}`;
+
+  const handleCopyReferral = () => {
+    navigator.clipboard.writeText(referralCode);
+    setCopiedReferral(true);
+    setTimeout(() => setCopiedReferral(false), 2000);
+  };
+
+  const handleClaimDailyStreak = async () => {
+    if (!account.id) return;
+    setIsClaimingStreak(true);
+    setStreakMsg(null);
+    try {
+      const res = await fetch(apiUrl('/api/user/daily-checkin'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: account.id }),
+      });
+      const data = await res.json();
+      if (data.dailyStreak !== undefined) setLocalStreak(data.dailyStreak);
+      setStreakMsg(data.message || 'Check-in recorded!');
+    } catch {
+      setStreakMsg('Unable to check in right now.');
+    } finally {
+      setIsClaimingStreak(false);
+    }
+  };
 
   const handleCopyId = () => {
     navigator.clipboard.writeText(account.id);
@@ -236,6 +271,76 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                 </button>
               </div>
             )}
+          </div>
+
+          {/* 3-Step Onboarding, Daily Streak & Referral Rewards */}
+          <div className={`p-4 rounded-2xl border space-y-3 ${
+            isLight ? 'bg-slate-50 border-slate-200' : 'bg-[#10141f] border-[#252c40]'
+          }`}>
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-black uppercase tracking-wider text-emerald-400">
+                Trader Onboarding &amp; Rewards
+              </span>
+              <span className="text-[10px] font-bold text-gray-400">
+                {[account.totalTrades >= 3, isKycApproved, account.totalDepositedUSD >= 10].filter(Boolean).length}/3 Done
+              </span>
+            </div>
+
+            <div className="space-y-1.5 text-xs">
+              {[
+                { label: 'Place 3 Practice or Live Trades', done: account.totalTrades >= 3 },
+                { label: 'Complete Aadhaar KYC Verification', done: isKycApproved },
+                { label: 'Make First Deposit ($10+ / ₹950+)', done: account.totalDepositedUSD >= 10 },
+              ].map((step) => (
+                <div key={step.label} className="flex items-center space-x-2">
+                  <CheckCircle2 className={`w-3.5 h-3.5 shrink-0 ${step.done ? 'text-emerald-400' : 'text-gray-500'}`} />
+                  <span className={step.done ? 'line-through text-gray-400' : ''}>{step.label}</span>
+                </div>
+              ))}
+            </div>
+
+            {/* Daily Check-In Streak */}
+            <div className="pt-2 border-t border-white/5 flex items-center justify-between gap-2">
+              <div className="flex items-center space-x-2">
+                <Flame className="w-4 h-4 text-amber-400 shrink-0" />
+                <div>
+                  <div className="text-xs font-bold">Daily Streak: {localStreak} Day(s)</div>
+                  <div className="text-[10px] text-gray-400">Day 7 awards a 3x-wagered bonus</div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={handleClaimDailyStreak}
+                disabled={isClaimingStreak}
+                className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-[11px] shrink-0 transition"
+              >
+                {isClaimingStreak ? 'Checking...' : 'Check In'}
+              </button>
+            </div>
+            {streakMsg && (
+              <div className="text-[11px] text-amber-300 bg-amber-500/10 border border-amber-500/25 rounded-lg px-2.5 py-1.5">
+                {streakMsg}
+              </div>
+            )}
+
+            {/* Referral Invite Code */}
+            <div className="pt-2 border-t border-white/5 flex items-center justify-between gap-2">
+              <div className="flex items-center space-x-2 min-w-0">
+                <Gift className="w-4 h-4 text-sky-400 shrink-0" />
+                <div className="truncate">
+                  <div className="text-[10px] text-gray-400 font-bold uppercase">Your Referral Code</div>
+                  <div className="text-xs font-mono font-black text-sky-400 truncate">{referralCode}</div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={handleCopyReferral}
+                className="px-2.5 py-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-300 font-bold text-[11px] flex items-center space-x-1 shrink-0"
+              >
+                {copiedReferral ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                <span>{copiedReferral ? 'Copied' : 'Copy'}</span>
+              </button>
+            </div>
           </div>
 
           {/* Account Balances Card with Demo Refill */}

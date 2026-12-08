@@ -9,6 +9,9 @@ dist/
 backend/dist/
 frontend/dist/
 
+# Local Runtime Data
+backend/data/
+
 # Environment Variables & Secrets (Keep private!)
 .env
 .env.local

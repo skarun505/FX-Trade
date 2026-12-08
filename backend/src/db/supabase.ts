@@ -5,20 +5,40 @@ import path from 'path';
 // Ensure .env is loaded
 dotenv.config({ path: path.resolve(process.cwd(), '.env') });
 
-const supabaseUrl = process.env.SUPABASE_URL || 'https://jgqoqvdltaazzztmbrpj.supabase.co';
-const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpncW9xdmRsdGFhenp6dG1icnBqIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc5Mzg2Njg4MSwiZXhwIjoyMTA5NDQyODgxfQ.i2CpLPPstLk__4An0UXAC10_jnHf9m10ixxksoiRmXE';
+const rawSupabaseUrl = process.env.SUPABASE_URL?.trim() || '';
+const rawSupabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() || '';
+const hasValidSupabaseConfig =
+  Boolean(rawSupabaseUrl) &&
+  Boolean(rawSupabaseKey) &&
+  !rawSupabaseKey.includes('PASTE_YOUR_');
 
-export const supabase: SupabaseClient = createClient(supabaseUrl, supabaseKey, {
-  auth: {
-    persistSession: false,
-    autoRefreshToken: false,
-  },
-});
+if (!hasValidSupabaseConfig) {
+  const msg = '⚠️ SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY is missing or unconfigured in .env.';
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error(`${msg} Refusing to start in production without Supabase credentials.`);
+  }
+  console.warn(`${msg} Running in memory-only mode.`);
+}
+
+export const supabase: SupabaseClient = createClient(
+  hasValidSupabaseConfig ? rawSupabaseUrl : 'https://placeholder.supabase.co',
+  hasValidSupabaseConfig ? rawSupabaseKey : 'placeholder-service-role-key',
+  {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+    },
+  }
+);
 
 export class SupabaseDb {
   public static isConnected = false;
 
   public static async init() {
+    if (!hasValidSupabaseConfig) {
+      SupabaseDb.isConnected = false;
+      return;
+    }
     try {
       const { data, error } = await supabase.from('users').select('id').limit(1);
       if (error) {
@@ -574,6 +594,15 @@ export class SupabaseDb {
     kycData?: any;
     aadhaarNumber?: string;
     savedBankDetails?: any;
+    requiredDepositTurnover?: number;
+    completedDepositTurnover?: number;
+    lockedBonusBalance?: number;
+    requiredBonusTurnover?: number;
+    completedBonusTurnover?: number;
+    referralCode?: string;
+    referredBy?: string;
+    dailyStreak?: number;
+    lastCheckInDate?: string;
   }): Promise<boolean> {
     try {
       if (!userId) return false;
@@ -596,6 +625,15 @@ export class SupabaseDb {
           kycData: authData.kycData,
           aadhaarNumber: authData.aadhaarNumber,
           savedBankDetails: authData.savedBankDetails,
+          requiredDepositTurnover: authData.requiredDepositTurnover,
+          completedDepositTurnover: authData.completedDepositTurnover,
+          lockedBonusBalance: authData.lockedBonusBalance,
+          requiredBonusTurnover: authData.requiredBonusTurnover,
+          completedBonusTurnover: authData.completedBonusTurnover,
+          referralCode: authData.referralCode,
+          referredBy: authData.referredBy,
+          dailyStreak: authData.dailyStreak,
+          lastCheckInDate: authData.lastCheckInDate,
           updatedAt: Date.now(),
         },
         created_at: new Date().toISOString(),
@@ -620,6 +658,15 @@ export class SupabaseDb {
     kycData?: any;
     aadhaarNumber?: string;
     savedBankDetails?: any;
+    requiredDepositTurnover?: number;
+    completedDepositTurnover?: number;
+    lockedBonusBalance?: number;
+    requiredBonusTurnover?: number;
+    completedBonusTurnover?: number;
+    referralCode?: string;
+    referredBy?: string;
+    dailyStreak?: number;
+    lastCheckInDate?: string;
     updatedAt?: number;
   }>> {
     const authMap = new Map<string, any>();
