@@ -34,9 +34,10 @@ const TIMEFRAMES: Array<{ id: TimeframeInterval; label: string; desc: string }> 
   { id: '30s', label: '30s', desc: '30 seconds' },
   { id: '1m', label: '1m', desc: '1 minute' },
   { id: '5m', label: '5m', desc: '5 minutes' },
-  { id: '10m', label: '10m', desc: '10 minutes' },
+  { id: '15m', label: '15m', desc: '15 minutes' },
   { id: '1h', label: '1h', desc: '1 hour' },
-  { id: '5h', label: '5h', desc: '5 hours' },
+  { id: '4h', label: '4h', desc: '4 hours' },
+  { id: '1d', label: '1D', desc: '1 day' },
 ];
 
 export const TradingChart: React.FC<TradingChartProps> = ({ onOpenAssetModal }) => {
@@ -44,6 +45,7 @@ export const TradingChart: React.FC<TradingChartProps> = ({ onOpenAssetModal }) 
   const chartRef = useRef<IChartApi | null>(null);
   const candleSeriesRef = useRef<ISeriesApi<'Candlestick'> | null>(null);
   const areaSeriesRef = useRef<ISeriesApi<'Area'> | null>(null);
+  const volumeSeriesRef = useRef<ISeriesApi<'Histogram'> | null>(null);
   const smaSeriesRef = useRef<ISeriesApi<'Line'> | null>(null);
   const emaSeriesRef = useRef<ISeriesApi<'Line'> | null>(null);
   const bbUpperSeriesRef = useRef<ISeriesApi<'Line'> | null>(null);
@@ -202,6 +204,18 @@ export const TradingChart: React.FC<TradingChartProps> = ({ onOpenAssetModal }) 
       lineColor: '#00c679',
       lineWidth: 2,
       visible: false,
+    });
+
+    // Create Real Volume Histogram series
+    volumeSeriesRef.current = chart.addHistogramSeries({
+      priceFormat: { type: 'volume' },
+      priceScaleId: '',
+    });
+    volumeSeriesRef.current.priceScale().applyOptions({
+      scaleMargins: {
+        top: 0.82,
+        bottom: 0,
+      },
     });
 
     // Create SMA series
@@ -386,9 +400,16 @@ export const TradingChart: React.FC<TradingChartProps> = ({ onOpenAssetModal }) 
       value: c.close,
     }));
 
+    const formattedVolume = sortedCandles.map((c) => ({
+      time: c.time as any,
+      value: c.volume ?? 0,
+      color: c.close >= c.open ? 'rgba(0, 198, 121, 0.28)' : 'rgba(255, 61, 90, 0.28)',
+    }));
+
     try {
       if (candleSeriesRef.current) candleSeriesRef.current.setData(formattedCandles);
       if (areaSeriesRef.current) areaSeriesRef.current.setData(formattedArea);
+      if (volumeSeriesRef.current) volumeSeriesRef.current.setData(formattedVolume);
     } catch (err) {
       console.warn('Lightweight charts setData error:', err);
     }

@@ -46,6 +46,7 @@ export class BinanceFeed extends EventEmitter {
             const highPrice = parseFloat(k.h);
             const lowPrice = parseFloat(k.l);
             const openPrice = parseFloat(k.o);
+            const volume = parseFloat(k.v) || 0;
 
             this.emit('price', {
               assetId: symbol,
@@ -53,6 +54,7 @@ export class BinanceFeed extends EventEmitter {
               open: openPrice,
               high: highPrice,
               low: lowPrice,
+              volume,
               time: Math.floor(k.t / 1000),
             });
           }

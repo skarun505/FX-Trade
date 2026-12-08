@@ -5,12 +5,14 @@ import { ArrowUp, ArrowDown, Clock, Plus, Minus } from 'lucide-react';
 
 const DURATION_PRESETS = [
   { label: '5s', seconds: 5 },
-  { label: '10s', seconds: 10 },
   { label: '15s', seconds: 15 },
   { label: '30s', seconds: 30 },
   { label: '1m', seconds: 60 },
-  { label: '2m', seconds: 120 },
   { label: '5m', seconds: 300 },
+  { label: '10m', seconds: 600 },
+  { label: '15m', seconds: 900 },
+  { label: '30m', seconds: 1800 },
+  { label: '45m', seconds: 2700 },
 ];
 
 export const OrderPanel: React.FC = () => {
@@ -412,11 +414,11 @@ export const OrderPanel: React.FC = () => {
 
         {/* Row 1: Duration Selector & Amount in compact row */}
         <div className="flex items-center space-x-2">
-          {/* Duration Chips */}
-          <div className={`flex items-center border rounded-xl p-0.5 sm:p-1 space-x-1 flex-shrink-0 ${
+          {/* Duration Chips (5s to 45m) */}
+          <div className={`flex items-center border rounded-xl p-0.5 sm:p-1 space-x-1 overflow-x-auto max-w-[140px] sm:max-w-[200px] ${
             isLight ? 'bg-slate-100 border-slate-200' : 'bg-[#121620] border-[#2e354b]'
           }`}>
-            {DURATION_PRESETS.slice(0, 5).map((p) => (
+            {DURATION_PRESETS.map((p) => (
               <button
                 key={p.seconds}
                 onClick={() => setDuration(p.seconds)}
