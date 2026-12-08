@@ -550,7 +550,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = () => {
   };
 
   // Cashflow Date Presets Handler
-  const applyDatePreset = (preset: 'TODAY' | 'YESTERDAY' | 'LAST7' | 'THIS_MONTH' | 'ALL_TIME') => {
+  const applyDatePreset = (preset: 'TODAY' | 'YESTERDAY' | 'LAST7' | 'THIS_MONTH' | 'LAST_MONTH' | 'ALL_TIME') => {
     const today = new Date();
     const pad = (n: number) => String(n).padStart(2, '0');
     const toYMD = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -574,10 +574,29 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = () => {
       const first = new Date(today.getFullYear(), today.getMonth(), 1);
       setCashflowFromDate(toYMD(first));
       setCashflowToDate(toYMD(today));
+    } else if (preset === 'LAST_MONTH') {
+      const first = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+      const last = new Date(today.getFullYear(), today.getMonth(), 0);
+      setCashflowFromDate(toYMD(first));
+      setCashflowToDate(toYMD(last));
     } else if (preset === 'ALL_TIME') {
       setCashflowFromDate('');
       setCashflowToDate('');
     }
+  };
+
+  const applyMonthSelection = (yyyyMm: string) => {
+    if (!yyyyMm || !yyyyMm.includes('-')) return;
+    const [yStr, mStr] = yyyyMm.split('-');
+    const year = Number(yStr);
+    const monthIdx = Number(mStr) - 1;
+    if (!year || monthIdx < 0 || monthIdx > 11) return;
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const first = `${year}-${pad(monthIdx + 1)}-01`;
+    const lastDay = new Date(year, monthIdx + 1, 0).getDate();
+    const last = `${year}-${pad(monthIdx + 1)}-${pad(lastDay)}`;
+    setCashflowFromDate(first);
+    setCashflowToDate(last);
   };
 
   // Cashflow CSV Export
@@ -1853,6 +1872,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = () => {
                             </div>
                           )}
                           <div className={`text-[10px] font-mono ${isLight ? 'text-slate-400' : 'text-gray-500'}`}>ID: {u.id}</div>
+                          {u.createdAt && (
+                            <div className={`text-[10px] font-mono ${isLight ? 'text-slate-500' : 'text-gray-400'}`}>
+                              Created: {new Date(u.createdAt).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                            </div>
+                          )}
                           {/* Admin Password View & Peek */}
                           <div className="flex items-center space-x-1.5 mt-1 text-[11px] font-mono">
                             <span className="text-gray-400 font-sans text-[10px]">Pass:</span>
@@ -2086,6 +2110,85 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = () => {
 
           const userWiseList = Object.values(userWiseMap).sort((a, b) => (b.depositSumINR - b.withdrawalSumINR) - (a.depositSumINR - a.withdrawalSumINR));
 
+          // 4. Month-on-Month Historical Breakdown (across all transactions, users & trades)
+          const monthMap: Record<string, {
+            monthKey: string;
+            newAccounts: number;
+            depositCount: number;
+            depositINR: number;
+            withdrawalCount: number;
+            withdrawalINR: number;
+            tradeCount: number;
+            tradeVolumeINR: number;
+          }> = {};
+
+          const ensureMonth = (ts?: number) => {
+            const d = new Date(ts || Date.now());
+            const key = `${d.getFullYear()}-${padDate(d.getMonth() + 1)}`;
+            if (!monthMap[key]) {
+              monthMap[key] = {
+                monthKey: key,
+                newAccounts: 0,
+                depositCount: 0,
+                depositINR: 0,
+                withdrawalCount: 0,
+                withdrawalINR: 0,
+                tradeCount: 0,
+                tradeVolumeINR: 0,
+              };
+            }
+            return monthMap[key];
+          };
+
+          safeUsers.forEach((u) => {
+            if (u.createdAt) {
+              ensureMonth(u.createdAt).newAccounts += 1;
+            }
+          });
+
+          safeTransactions.forEach((t) => {
+            const m = ensureMonth(t.timestamp);
+            const inrVal = t.currency === 'INR' ? t.amount : t.amount * 95;
+            if (t.type === 'DEPOSIT' && t.status === 'APPROVED') {
+              m.depositCount += 1;
+              m.depositINR += inrVal;
+            } else if (t.type === 'WITHDRAWAL' && t.status === 'APPROVED') {
+              m.withdrawalCount += 1;
+              m.withdrawalINR += inrVal;
+            }
+          });
+
+          const safeTradesList: Trade[] = Array.isArray(liveTrades) ? liveTrades : [];
+          safeTradesList.forEach((tr) => {
+            const m = ensureMonth(tr.openTime);
+            const inrVal = (tr.currency || 'INR') === 'INR' ? tr.amount : tr.amount * 95;
+            m.tradeCount += 1;
+            m.tradeVolumeINR += inrVal;
+          });
+
+          const monthOnMonthList = Object.values(monthMap).sort((a, b) => b.monthKey.localeCompare(a.monthKey));
+
+          const filteredTradesInRange = safeTradesList.filter((tr) => {
+            const d = new Date(tr.openTime);
+            const trDate = `${d.getFullYear()}-${padDate(d.getMonth() + 1)}-${padDate(d.getDate())}`;
+            if (cashflowFromDate && trDate < cashflowFromDate) return false;
+            if (cashflowToDate && trDate > cashflowToDate) return false;
+            if (cashflowUserFilter !== 'ALL' && tr.userId !== cashflowUserFilter) return false;
+            return true;
+          });
+          const filteredNewAccountsInRange = safeUsers.filter((u) => {
+            if (!u.createdAt) return false;
+            const d = new Date(u.createdAt);
+            const uDate = `${d.getFullYear()}-${padDate(d.getMonth() + 1)}-${padDate(d.getDate())}`;
+            if (cashflowFromDate && uDate < cashflowFromDate) return false;
+            if (cashflowToDate && uDate > cashflowToDate) return false;
+            return true;
+          }).length;
+          const filteredTradeVolumeINR = filteredTradesInRange.reduce(
+            (acc, tr) => acc + ((tr.currency || 'INR') === 'INR' ? tr.amount : tr.amount * 95),
+            0
+          );
+
           return (
             <div className="space-y-6 animate-in fade-in duration-150">
               {/* Header Title */}
@@ -2221,6 +2324,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = () => {
                     { id: 'YESTERDAY', label: 'Yesterday' },
                     { id: 'LAST7', label: 'Last 7 Days' },
                     { id: 'THIS_MONTH', label: 'This Month' },
+                    { id: 'LAST_MONTH', label: 'Last Month' },
                     { id: 'ALL_TIME', label: 'All Time' },
                   ].map((p) => (
                     <button
@@ -2236,6 +2340,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = () => {
                       {p.label}
                     </button>
                   ))}
+                  <div className="flex items-center space-x-1.5 ml-1">
+                    <span className={`text-[11px] font-bold ${isLight ? 'text-slate-500' : 'text-gray-400'}`}>Month:</span>
+                    <input
+                      type="month"
+                      onChange={(e) => applyMonthSelection(e.target.value)}
+                      className={`border rounded-lg px-2 py-1 text-[11px] font-bold focus:outline-none ${
+                        isLight ? 'bg-slate-50 border-slate-300 text-slate-900' : 'bg-[#121620] border-[#2e354b] text-white'
+                      }`}
+                    />
+                  </div>
                   {cashflowUserFilter !== 'ALL' && (
                     <button
                       type="button"
@@ -2353,6 +2467,83 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = () => {
                 </div>
 
                 <div className="overflow-x-auto -mx-4 sm:mx-0 px-4 sm:px-0">
+                  <div className="mb-4 grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div className={`p-3 rounded-2xl border ${isLight ? 'bg-slate-50 border-slate-200' : 'bg-[#121620] border-[#262c3e]'}`}>
+                      <div className="text-[10px] font-bold uppercase text-gray-400">New Accounts (Range)</div>
+                      <div className="text-lg font-black text-sky-400">{filteredNewAccountsInRange}</div>
+                    </div>
+                    <div className={`p-3 rounded-2xl border ${isLight ? 'bg-slate-50 border-slate-200' : 'bg-[#121620] border-[#262c3e]'}`}>
+                      <div className="text-[10px] font-bold uppercase text-gray-400">Trades Placed (Range)</div>
+                      <div className="text-lg font-black text-emerald-400">{filteredTradesInRange.length}</div>
+                    </div>
+                    <div className={`p-3 rounded-2xl border ${isLight ? 'bg-slate-50 border-slate-200' : 'bg-[#121620] border-[#262c3e]'}`}>
+                      <div className="text-[10px] font-bold uppercase text-gray-400">Trade Volume (Range)</div>
+                      <div className="text-lg font-black text-amber-400">₹{filteredTradeVolumeINR.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</div>
+                    </div>
+                    <div className={`p-3 rounded-2xl border ${isLight ? 'bg-slate-50 border-slate-200' : 'bg-[#121620] border-[#262c3e]'}`}>
+                      <div className="text-[10px] font-bold uppercase text-gray-400">Net Cashflow (Range)</div>
+                      <div className={`text-lg font-black ${netCashflowINR >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                        ₹{netCashflowINR.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Month-on-Month Historical Cashflow & Platform Summary */}
+                  <div className="mb-6">
+                    <h4 className={`text-xs font-black uppercase tracking-wider mb-2.5 ${isLight ? 'text-slate-700' : 'text-gray-300'}`}>
+                      Month-on-Month Historical Ledger
+                    </h4>
+                    <table className="w-full text-left text-xs min-w-[700px] mb-4">
+                      <thead className={`border-b uppercase font-semibold ${
+                        isLight ? 'bg-slate-100 border-slate-200 text-slate-600' : 'bg-[#121620] border-[#262c3e] text-gray-400'
+                      }`}>
+                        <tr>
+                          <th className="py-2.5 px-3">Month</th>
+                          <th className="py-2.5 px-3 text-center">New Accounts</th>
+                          <th className="py-2.5 px-3 text-right">Deposits</th>
+                          <th className="py-2.5 px-3 text-right">Withdrawals</th>
+                          <th className="py-2.5 px-3 text-right">Net Cashflow</th>
+                          <th className="py-2.5 px-3 text-right">Trades / Vol</th>
+                          <th className="py-2.5 px-3 text-right">Filter</th>
+                        </tr>
+                      </thead>
+                      <tbody className={`divide-y ${isLight ? 'divide-slate-100' : 'divide-[#262c3e]/60'}`}>
+                        {monthOnMonthList.map((m) => {
+                          const netM = m.depositINR - m.withdrawalINR;
+                          return (
+                            <tr key={m.monthKey} className={isLight ? 'hover:bg-slate-50' : 'hover:bg-white/5'}>
+                              <td className="py-2.5 px-3 font-mono font-black">{m.monthKey}</td>
+                              <td className="py-2.5 px-3 text-center font-bold text-sky-400">{m.newAccounts}</td>
+                              <td className="py-2.5 px-3 text-right font-mono text-emerald-400">
+                                ₹{m.depositINR.toLocaleString('en-IN', { maximumFractionDigits: 0 })} ({m.depositCount})
+                              </td>
+                              <td className="py-2.5 px-3 text-right font-mono text-rose-400">
+                                ₹{m.withdrawalINR.toLocaleString('en-IN', { maximumFractionDigits: 0 })} ({m.withdrawalCount})
+                              </td>
+                              <td className={`py-2.5 px-3 text-right font-mono font-black ${netM >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                                ₹{netM.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                              </td>
+                              <td className="py-2.5 px-3 text-right font-mono text-gray-300">
+                                {m.tradeCount} • ₹{m.tradeVolumeINR.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                              </td>
+                              <td className="py-2.5 px-3 text-right">
+                                <button
+                                  type="button"
+                                  onClick={() => applyMonthSelection(m.monthKey)}
+                                  className="px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 font-bold text-[10px]"
+                                >
+                                  View
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto -mx-4 sm:mx-0 px-4 sm:px-0">
                   <table className="w-full text-left text-xs min-w-[700px]">
                     <thead className={`border-b uppercase font-semibold ${
                       isLight ? 'bg-slate-100 border-slate-200 text-slate-600' : 'bg-[#121620] border-[#262c3e] text-gray-400'
@@ -2440,6 +2631,83 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = () => {
                     <p className={`text-xs ${isLight ? 'text-slate-500' : 'text-gray-400'}`}>
                       Showing {filteredCashflow.length} transactions matching date & trader filter
                     </p>
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto -mx-4 sm:mx-0 px-4 sm:px-0">
+                  <div className="mb-4 grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div className={`p-3 rounded-2xl border ${isLight ? 'bg-slate-50 border-slate-200' : 'bg-[#121620] border-[#262c3e]'}`}>
+                      <div className="text-[10px] font-bold uppercase text-gray-400">New Accounts (Range)</div>
+                      <div className="text-lg font-black text-sky-400">{filteredNewAccountsInRange}</div>
+                    </div>
+                    <div className={`p-3 rounded-2xl border ${isLight ? 'bg-slate-50 border-slate-200' : 'bg-[#121620] border-[#262c3e]'}`}>
+                      <div className="text-[10px] font-bold uppercase text-gray-400">Trades Placed (Range)</div>
+                      <div className="text-lg font-black text-emerald-400">{filteredTradesInRange.length}</div>
+                    </div>
+                    <div className={`p-3 rounded-2xl border ${isLight ? 'bg-slate-50 border-slate-200' : 'bg-[#121620] border-[#262c3e]'}`}>
+                      <div className="text-[10px] font-bold uppercase text-gray-400">Trade Volume (Range)</div>
+                      <div className="text-lg font-black text-amber-400">₹{filteredTradeVolumeINR.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</div>
+                    </div>
+                    <div className={`p-3 rounded-2xl border ${isLight ? 'bg-slate-50 border-slate-200' : 'bg-[#121620] border-[#262c3e]'}`}>
+                      <div className="text-[10px] font-bold uppercase text-gray-400">Net Cashflow (Range)</div>
+                      <div className={`text-lg font-black ${netCashflowINR >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                        ₹{netCashflowINR.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Month-on-Month Historical Cashflow & Platform Summary */}
+                  <div className="mb-6">
+                    <h4 className={`text-xs font-black uppercase tracking-wider mb-2.5 ${isLight ? 'text-slate-700' : 'text-gray-300'}`}>
+                      Month-on-Month Historical Ledger
+                    </h4>
+                    <table className="w-full text-left text-xs min-w-[700px] mb-4">
+                      <thead className={`border-b uppercase font-semibold ${
+                        isLight ? 'bg-slate-100 border-slate-200 text-slate-600' : 'bg-[#121620] border-[#262c3e] text-gray-400'
+                      }`}>
+                        <tr>
+                          <th className="py-2.5 px-3">Month</th>
+                          <th className="py-2.5 px-3 text-center">New Accounts</th>
+                          <th className="py-2.5 px-3 text-right">Deposits</th>
+                          <th className="py-2.5 px-3 text-right">Withdrawals</th>
+                          <th className="py-2.5 px-3 text-right">Net Cashflow</th>
+                          <th className="py-2.5 px-3 text-right">Trades / Vol</th>
+                          <th className="py-2.5 px-3 text-right">Filter</th>
+                        </tr>
+                      </thead>
+                      <tbody className={`divide-y ${isLight ? 'divide-slate-100' : 'divide-[#262c3e]/60'}`}>
+                        {monthOnMonthList.map((m) => {
+                          const netM = m.depositINR - m.withdrawalINR;
+                          return (
+                            <tr key={m.monthKey} className={isLight ? 'hover:bg-slate-50' : 'hover:bg-white/5'}>
+                              <td className="py-2.5 px-3 font-mono font-black">{m.monthKey}</td>
+                              <td className="py-2.5 px-3 text-center font-bold text-sky-400">{m.newAccounts}</td>
+                              <td className="py-2.5 px-3 text-right font-mono text-emerald-400">
+                                ₹{m.depositINR.toLocaleString('en-IN', { maximumFractionDigits: 0 })} ({m.depositCount})
+                              </td>
+                              <td className="py-2.5 px-3 text-right font-mono text-rose-400">
+                                ₹{m.withdrawalINR.toLocaleString('en-IN', { maximumFractionDigits: 0 })} ({m.withdrawalCount})
+                              </td>
+                              <td className={`py-2.5 px-3 text-right font-mono font-black ${netM >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                                ₹{netM.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                              </td>
+                              <td className="py-2.5 px-3 text-right font-mono text-gray-300">
+                                {m.tradeCount} • ₹{m.tradeVolumeINR.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                              </td>
+                              <td className="py-2.5 px-3 text-right">
+                                <button
+                                  type="button"
+                                  onClick={() => applyMonthSelection(m.monthKey)}
+                                  className="px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 font-bold text-[10px]"
+                                >
+                                  View
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
                   </div>
                 </div>
 
@@ -3089,6 +3357,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = () => {
                       isLight ? 'bg-slate-100 border-slate-200 text-slate-600' : 'bg-[#181c2b] border-[#252c40] text-gray-400'
                     }`}>
                       <th className="py-3 px-4">Trader</th>
+                      <th className="py-3 px-4">Timestamp</th>
                       <th className="py-3 px-4">Asset</th>
                       <th className="py-3 px-4">Direction</th>
                       <th className="py-3 px-4">Amount (INR)</th>
@@ -3101,7 +3370,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = () => {
                   <tbody className="divide-y divide-white/5 font-mono">
                     {filteredLiveTrades.length === 0 ? (
                       <tr>
-                        <td colSpan={8} className="py-12 text-center text-gray-500">
+                        <td colSpan={9} className="py-12 text-center text-gray-500">
                           <Activity className="w-8 h-8 text-gray-500 mx-auto mb-2 opacity-50" />
                           <p className="text-xs font-medium">No live trading contracts matching your filter.</p>
                         </td>
@@ -3122,6 +3391,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = () => {
                                 {t.userName || 'Trader'}
                               </span>
                               <span className="text-[10px] text-gray-400 font-mono">{t.userId}</span>
+                            </td>
+                            <td className="py-3 px-4 font-mono text-[10px] text-gray-400">
+                              <span className="block text-gray-300">
+                                {t.openTime ? new Date(t.openTime).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '—'}
+                              </span>
+                              {t.expiryTime && (
+                                <span className="block text-[9px] text-gray-500">
+                                  Exp: {new Date(t.expiryTime).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                                </span>
+                              )}
                             </td>
                             <td className="py-3 px-4 font-bold">
                               <span className={`px-2 py-0.5 rounded text-[11px] font-bold ${
