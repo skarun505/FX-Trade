@@ -105,7 +105,7 @@ export class SupabaseDb {
       const { data, error } = await supabase.from('transactions').select('*').order('created_at', { ascending: false });
       if (error) throw error;
       return (data || [])
-        .filter((row) => !['SYSTEM_SETTINGS', 'USER_TOMBSTONE', 'USER_BANK_DETAILS', 'AUDIT_LOG', 'USER_AUTH'].includes(row.type))
+        .filter((row) => !['SYSTEM_SETTINGS', 'USER_TOMBSTONE', 'USER_BANK_DETAILS', 'AUDIT_LOG', 'USER_AUTH', 'SUPPORT_TICKET'].includes(row.type))
         .map((row) => ({
           id: row.id,
           userId: row.user_id,
@@ -689,6 +689,54 @@ export class SupabaseDb {
       console.warn('[SUPABASE] Failed to load all user auth records:', err.message);
     }
     return authMap;
+  }
+
+  // --- Support Tickets Persistent History ---
+  public static async saveSupportTicket(ticket: any): Promise<boolean> {
+    try {
+      if (!ticket?.id) return false;
+      const { error } = await supabase.from('transactions').upsert({
+        id: ticket.id,
+        user_id: ticket.userId,
+        type: 'SUPPORT_TICKET',
+        amount: 0,
+        currency: 'INR',
+        amount_usd: 0,
+        status: ticket.status,
+        payment_method: ticket.category,
+        reference: ticket.subject,
+        bank_details: ticket,
+        created_at: new Date(ticket.createdAt || Date.now()).toISOString(),
+      });
+      if (error) {
+        console.warn('[SUPABASE] Failed to save support ticket:', error.message);
+        return false;
+      }
+      return true;
+    } catch (err: any) {
+      console.warn('[SUPABASE] Error saving support ticket:', err.message);
+      return false;
+    }
+  }
+
+  public static async loadSupportTickets(): Promise<any[]> {
+    try {
+      const { data, error } = await supabase
+        .from('transactions')
+        .select('bank_details')
+        .eq('type', 'SUPPORT_TICKET')
+        .order('created_at', { ascending: false });
+      if (error) {
+        console.warn('[SUPABASE] Failed to load support tickets:', error.message);
+        return [];
+      }
+      return (data || [])
+        .map((row) => row.bank_details)
+        .filter((t) => Boolean(t && t.id));
+    } catch (err: any) {
+      console.warn('[SUPABASE] Error loading support tickets:', err.message);
+      return [];
+    }
   }
 }
 

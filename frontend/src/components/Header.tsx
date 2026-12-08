@@ -18,7 +18,8 @@ import {
   LogOut,
   Send,
   Eye,
-  EyeOff
+  EyeOff,
+  MessageSquare
 } from 'lucide-react';
 
 interface HeaderProps {
@@ -28,6 +29,7 @@ interface HeaderProps {
   onOpenCurrencyModal: () => void;
   onOpenKycModal?: () => void;
   onOpenProfileModal?: () => void;
+  onOpenSupportModal?: () => void;
 }
 
 const TierArrowIcon: React.FC<{ tier: 'STANDARD' | 'PRO' | 'VIP'; isDemo: boolean; className?: string }> = ({
@@ -80,6 +82,7 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenCurrencyModal,
   onOpenKycModal,
   onOpenProfileModal,
+  onOpenSupportModal,
 }) => {
   const {
     account,
@@ -521,6 +524,23 @@ export const Header: React.FC<HeaderProps> = ({
                   <span className="text-[10px] font-bold text-gray-400">{isMuted ? 'MUTED' : 'ON'}</span>
                 </button>
 
+                {/* Support Ticket & Live Chat */}
+                {onOpenSupportModal && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowUserMenu(false);
+                      onOpenSupportModal();
+                    }}
+                    className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold transition flex items-center space-x-2 ${
+                      isLight ? 'hover:bg-slate-100 text-slate-700' : 'hover:bg-white/10 text-emerald-400'
+                    }`}
+                  >
+                    <MessageSquare className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>Support Tickets &amp; Chat</span>
+                  </button>
+                )}
+
                 {/* Switch Trader Account */}
                 <button
                   type="button"
@@ -552,6 +572,22 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
           )}
         </div>
+
+        {/* Support Chat Button */}
+        {onOpenSupportModal && (
+          <button
+            onClick={onOpenSupportModal}
+            title="Support Tickets & Live Chat"
+            className={`hidden sm:flex items-center space-x-1.5 border px-2.5 py-1.5 rounded-2xl text-xs font-bold transition ${
+              isLight
+                ? 'bg-slate-100 hover:bg-slate-200/80 border-slate-200 text-slate-800'
+                : 'bg-[#1c2333] hover:bg-[#252e42] border-[#293246] text-emerald-400'
+            }`}
+          >
+            <MessageSquare className="w-3.5 h-3.5" />
+            <span>Support</span>
+          </button>
+        )}
 
         {/* Currency Switcher Pill - Hidden on mobile */}
         <button

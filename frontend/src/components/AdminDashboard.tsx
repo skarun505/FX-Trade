@@ -3,6 +3,7 @@ import { useTrading } from '../context/TradingContext';
 import { formatCurrency } from '../utils/currency';
 import { apiUrl } from '../utils/api';
 import { FXTradeLogo } from './FXTradeLogo';
+import { SupportTicketsPanel } from './SupportTicketsPanel';
 import {
   AdminOverview,
   UserAccount,
@@ -59,6 +60,7 @@ import {
   Wallet,
   Receipt,
   XCircle,
+  MessageSquare,
 } from 'lucide-react';
 
 interface AdminDashboardProps {
@@ -68,7 +70,7 @@ interface AdminDashboardProps {
 export const AdminDashboard: React.FC<AdminDashboardProps> = () => {
   const { assets, theme, toggleTheme } = useTrading();
   const isLight = theme === 'light';
-  const [activeTab, setActiveTab] = useState<'OVERVIEW' | 'USERS' | 'CASHFLOW' | 'PAYMENTS' | 'TRADES' | 'RISK' | 'COUPONS' | 'MARKETS'>('OVERVIEW');
+  const [activeTab, setActiveTab] = useState<'OVERVIEW' | 'USERS' | 'CASHFLOW' | 'PAYMENTS' | 'TRADES' | 'RISK' | 'COUPONS' | 'MARKETS' | 'SUPPORT'>('OVERVIEW');
   const [riskSettings, setRiskSettings] = useState<RiskSettings>({
     enabled: true,
     targetWinRate: 20,
@@ -1388,6 +1390,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = () => {
           { id: 'RISK', shortLabel: 'Risk Engine', label: 'Quotex Risk Engine', icon: ShieldCheck, badge: riskSettings?.enabled ? `${riskSettings.targetWinRate}%` : 'OFF' },
           { id: 'COUPONS', shortLabel: 'Coupons', label: 'Special Promo Coupons', icon: Tag, badge: safeCoupons.length },
           { id: 'MARKETS', shortLabel: 'Payouts', label: 'Asset Payout Customizer', icon: Sliders, badge: safeAssets.length },
+          { id: 'SUPPORT', shortLabel: 'Support', label: 'Support Tickets', icon: MessageSquare },
         ].map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
@@ -3891,6 +3894,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = () => {
         )}
 
         {/* ================= TAB 5: MARKETS & PAYOUTS ================= */}
+        {activeTab === 'SUPPORT' && (
+          <SupportTicketsPanel role="ADMIN" isLight={isLight} />
+        )}
+
         {activeTab === 'MARKETS' && (
           <div className="space-y-4">
             <div>

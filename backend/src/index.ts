@@ -7,6 +7,7 @@ import { WebSocketServer } from 'ws';
 import { MarketEngine } from './market/MarketEngine.js';
 import { SettlementEngine } from './engine/SettlementEngine.js';
 import { AdminManager } from './admin/AdminManager.js';
+import { SupportManager } from './services/SupportManager.js';
 import { securityFirewall } from './security/SecurityFirewall.js';
 import { SupabaseDb } from './db/supabase.js';
 import { attachWebSocketHub } from './ws/wsHub.js';
@@ -14,6 +15,7 @@ import { registerPublicRoutes } from './routes/publicRoutes.js';
 import { registerAuthRoutes } from './routes/authRoutes.js';
 import { registerPaymentRoutes } from './routes/paymentRoutes.js';
 import { registerStaffRoutes } from './routes/staffRoutes.js';
+import { registerSupportRoutes } from './routes/supportRoutes.js';
 
 const app = express();
 
@@ -54,6 +56,7 @@ const wss = new WebSocketServer({ server });
 
 const marketEngine = new MarketEngine();
 const adminManager = new AdminManager();
+const supportManager = new SupportManager();
 const settlementEngine = new SettlementEngine(marketEngine, adminManager);
 
 marketEngine.start();
@@ -63,6 +66,7 @@ registerPublicRoutes(app, { marketEngine, settlementEngine, adminManager });
 registerAuthRoutes(app, { adminManager });
 registerPaymentRoutes(app, { adminManager });
 registerStaffRoutes(app, { marketEngine, settlementEngine, adminManager });
+registerSupportRoutes(app, { adminManager, supportManager });
 
 // Attach Market, Settlement, and WebSocket event hub
 attachWebSocketHub(wss, { marketEngine, settlementEngine, adminManager });

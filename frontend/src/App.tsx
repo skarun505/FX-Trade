@@ -16,6 +16,7 @@ import { ProfileModal } from './components/ProfileModal';
 import { LegalPages } from './components/LegalPages';
 
 const CashierModal = lazy(() => import('./components/CashierModal').then((m) => ({ default: m.CashierModal })));
+const SupportChatModal = lazy(() => import('./components/SupportChatModal').then((m) => ({ default: m.SupportChatModal })));
 const AdminDashboard = lazy(() => import('./components/AdminDashboard').then((m) => ({ default: m.AdminDashboard })));
 const ManagerDashboard = lazy(() => import('./components/ManagerDashboard').then((m) => ({ default: m.ManagerDashboard })));
 const LandingPage = lazy(() => import('./components/LandingPage').then((m) => ({ default: m.LandingPage })));
@@ -28,6 +29,7 @@ const MainLayout: React.FC = () => {
   const [isMobileTradesOpen, setIsMobileTradesOpen] = useState(false);
   const [isKycModalOpen, setIsKycModalOpen] = useState(false);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
+  const [isSupportModalOpen, setIsSupportModalOpen] = useState(false);
 
   const { notification, theme } = useTrading();
 
@@ -50,6 +52,7 @@ const MainLayout: React.FC = () => {
         onOpenCurrencyModal={() => setIsCurrencyModalOpen(true)}
         onOpenKycModal={() => setIsKycModalOpen(true)}
         onOpenProfileModal={() => setIsProfileModalOpen(true)}
+        onOpenSupportModal={() => setIsSupportModalOpen(true)}
       />
 
       {/* Main Trading Floor */}
@@ -135,7 +138,18 @@ const MainLayout: React.FC = () => {
         onOpenKycModal={() => setIsKycModalOpen(true)}
         onOpenCashierModal={() => setIsCashierModalOpen(true)}
         onOpenCurrencyModal={() => setIsCurrencyModalOpen(true)}
+        onOpenSupportModal={() => setIsSupportModalOpen(true)}
       />
+
+      {/* Trader Support Ticket & Live Chat Modal */}
+      <ErrorBoundary fallbackTitle="Support Desk">
+        <Suspense fallback={null}>
+          <SupportChatModal
+            isOpen={isSupportModalOpen}
+            onClose={() => setIsSupportModalOpen(false)}
+          />
+        </Suspense>
+      </ErrorBoundary>
 
       {/* Trade Settlement Celebration / Outcome Modal */}
       <TradeResultModal />

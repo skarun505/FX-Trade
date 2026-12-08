@@ -296,4 +296,32 @@ export type WSServerAction =
   | { type: 'USER_DELETED'; userId: string }
   | { type: 'FORCE_LOGOUT'; reason: string; activeCount?: number; targetRole?: 'TRADER' | 'ALL'; targetUserId?: string; exceptToken?: string }
   | { type: 'SESSION_CONCURRENCY_UPDATE'; activeCount: number; maxLimit: number; targetRole?: 'TRADER' | 'ALL'; targetUserId?: string }
+  | { type: 'SUPPORT_TICKET_UPDATED'; ticket: SupportTicket }
   | { type: 'ERROR'; message: string };
+
+export type SupportTicketCategory = 'DEPOSIT' | 'WITHDRAWAL' | 'CRYPTO_VIP' | 'KYC' | 'TRADING' | 'GENERAL';
+export type SupportTicketStatus = 'OPEN' | 'IN_PROGRESS' | 'RESOLVED' | 'CLOSED';
+
+export interface SupportMessage {
+  id: string;
+  senderId: string;
+  senderName: string;
+  senderRole: UserRole;
+  text: string;
+  timestamp: number;
+}
+
+export interface SupportTicket {
+  id: string;
+  userId: string;
+  userName: string;
+  userEmail?: string;
+  category: SupportTicketCategory;
+  subject: string;
+  status: SupportTicketStatus;
+  createdAt: number;
+  updatedAt: number;
+  resolvedAt?: number;
+  resolvedBy?: string;
+  messages: SupportMessage[];
+}

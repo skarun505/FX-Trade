@@ -17,6 +17,7 @@ import {
   Flame,
   Gift,
   CheckCircle2,
+  MessageSquare,
 } from 'lucide-react';
 
 interface ProfileModalProps {
@@ -25,6 +26,7 @@ interface ProfileModalProps {
   onOpenKycModal: () => void;
   onOpenCashierModal: () => void;
   onOpenCurrencyModal: () => void;
+  onOpenSupportModal?: () => void;
 }
 
 export const ProfileModal: React.FC<ProfileModalProps> = ({
@@ -33,6 +35,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   onOpenKycModal,
   onOpenCashierModal,
   onOpenCurrencyModal,
+  onOpenSupportModal,
 }) => {
   const {
     account,
@@ -341,6 +344,20 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                 <span>{copiedReferral ? 'Copied' : 'Copy'}</span>
               </button>
             </div>
+
+            {onOpenSupportModal && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenSupportModal();
+                }}
+                className="w-full py-2.5 px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-400 font-black text-xs flex items-center justify-center space-x-2 transition"
+              >
+                <MessageSquare className="w-4 h-4" />
+                <span>Open Support Tickets &amp; Live Chat</span>
+              </button>
+            )}
           </div>
 
           {/* Account Balances Card with Demo Refill */}

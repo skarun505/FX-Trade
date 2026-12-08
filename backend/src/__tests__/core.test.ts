@@ -4,6 +4,7 @@ import { securityFirewall } from '../security/SecurityFirewall.js';
 import { MarketEngine } from '../market/MarketEngine.js';
 import { AdminManager } from '../admin/AdminManager.js';
 import { SettlementEngine } from '../engine/SettlementEngine.js';
+import { SupportManager } from '../services/SupportManager.js';
 
 describe('SecurityFirewall', () => {
   it('sanitizeString strips HTML tags, javascript: URIs, and control chars', () => {
@@ -129,5 +130,55 @@ describe('SettlementEngine', () => {
     const adminManager = new AdminManager();
     const visibleUsers = adminManager.getUsers();
     assert.equal(visibleUsers.some((u) => u.id === 'usr_quotex_vip_99'), false);
+  });
+});
+
+describe('SupportManager', () => {
+  it('creates a ticket, preserves message history across manager replies & resolution, and reopens on trader follow-up', () => {
+    const sm = new SupportManager();
+    const created = sm.createTicket({
+      userId: 'usr_test_support_1',
+      userName: 'Test Trader',
+      userEmail: 'test@fxtrade.com',
+      category: 'DEPOSIT',
+      subject: 'UPI Deposit Check',
+      message: 'Sent ₹1000 via UPI, please check.',
+    });
+
+    assert.ok(created.id.startsWith('FXT-TKT-'));
+    assert.equal(created.status, 'OPEN');
+    assert.equal(created.messages.length, 1);
+
+    const replied = sm.addMessage({
+      ticketId: created.id,
+      senderId: 'usr_manager_ops_01',
+      senderName: 'Raksha',
+      senderRole: 'MANAGER',
+      text: 'Verified and credited!',
+    });
+    assert.equal(replied.success, true);
+    assert.equal(replied.ticket?.status, 'IN_PROGRESS');
+    assert.equal(replied.ticket?.messages.length, 2);
+
+    const resolved = sm.updateStatus({
+      ticketId: created.id,
+      status: 'RESOLVED',
+      actorName: 'Raksha',
+    });
+    assert.equal(resolved.success, true);
+    assert.equal(resolved.ticket?.status, 'RESOLVED');
+
+    const history = sm.getTicketsForUser('usr_test_support_1');
+    assert.ok(history.some((t) => t.id === created.id && t.messages.length === 2));
+
+    const reopened = sm.addMessage({
+      ticketId: created.id,
+      senderId: 'usr_test_support_1',
+      senderName: 'Test Trader',
+      senderRole: 'TRADER',
+      text: 'Thanks, one more question.',
+    });
+    assert.equal(reopened.ticket?.status, 'OPEN');
+    assert.equal(reopened.ticket?.messages.length, 3);
   });
 });

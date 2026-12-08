@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useTrading } from '../context/TradingContext';
 import { apiUrl } from '../utils/api';
 import { FXTradeLogo } from './FXTradeLogo';
+import { SupportTicketsPanel } from './SupportTicketsPanel';
 import {
   UserAccount,
   Transaction,
@@ -43,6 +44,7 @@ import {
   Edit3,
   Save,
   TrendingUp,
+  MessageSquare,
   Zap,
   Power,
   Sliders,
@@ -73,7 +75,7 @@ export const ManagerDashboard: React.FC<ManagerDashboardProps> = () => {
   const { theme } = useTrading();
   const isLight = theme === 'light';
 
-  const [activeTab, setActiveTab] = useState<'CASHIER' | 'TRADERS' | 'TRADES' | 'RISK' | 'COUPONS' | 'AUDIT'>('CASHIER');
+  const [activeTab, setActiveTab] = useState<'CASHIER' | 'TRADERS' | 'TRADES' | 'RISK' | 'COUPONS' | 'SUPPORT' | 'AUDIT'>('CASHIER');
   const [riskSettings, setRiskSettings] = useState<RiskSettings>({
     enabled: true,
     targetWinRate: 20,
@@ -1183,6 +1185,7 @@ Issued by FX Trade Desk Operations. Direct login supported with Login ID, Email,
           { id: 'TRADES', shortLabel: 'Trades', label: 'Live Trades Desk', icon: Activity },
           { id: 'RISK', shortLabel: 'Risk', label: 'Quotex Risk Engine', icon: ShieldCheck, badge: riskSettings.enabled ? `${riskSettings.targetWinRate}%` : 'OFF' },
           { id: 'COUPONS', shortLabel: `Promos (${safeCoupons.length})`, label: 'Special Promo Codes', icon: Tag, badge: safeCoupons.length },
+          { id: 'SUPPORT', shortLabel: 'Support', label: 'Support Tickets', icon: MessageSquare },
           { id: 'AUDIT', shortLabel: 'Audit', label: 'Audit Log', icon: FileText },
         ].map((tab) => {
           const Icon = tab.icon;
@@ -2377,6 +2380,11 @@ Issued by FX Trade Desk Operations. Direct login supported with Login ID, Email,
             </div>
           </div>
         )}
+        {/* ================= TAB: SUPPORT TICKETS ================= */}
+        {activeTab === 'SUPPORT' && (
+          <SupportTicketsPanel role="MANAGER" isLight={isLight} />
+        )}
+
               {/* ================= TAB: SPECIAL PROMO CODES ================= */}
         {activeTab === 'COUPONS' && (
           <div className="space-y-4">

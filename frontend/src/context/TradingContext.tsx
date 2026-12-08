@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
-import { Asset, Candle, OrderDirection, Trade, UserAccount, WSClientAction, WSServerAction, Sentiment, LeaderboardTrader, CurrencyCode, TimeframeInterval, TIMEFRAME_SECONDS, Theme } from '../types';
+import { Asset, Candle, OrderDirection, Trade, UserAccount, WSClientAction, WSServerAction, Sentiment, LeaderboardTrader, CurrencyCode, TimeframeInterval, TIMEFRAME_SECONDS, Theme, SupportTicket } from '../types';
 import { sounds } from '../utils/audio';
 import { formatCurrency } from '../utils/currency';
 import { getWsUrl, apiUrl } from '../utils/api';
@@ -29,6 +29,7 @@ interface TradingContextType {
   theme: Theme;
   notification: string | null;
   lastSettledResult: Trade | null;
+  latestSupportTicket: SupportTicket | null;
   selectAsset: (assetId: string) => void;
   setTimeframe: (tf: TimeframeInterval) => void;
   toggleTheme: () => void;
@@ -140,6 +141,7 @@ export const TradingProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [theme, setTheme] = useState<Theme>(() => (localStorage.getItem('quotex_theme') as Theme) || 'dark');
   const [notification, setNotification] = useState<string | null>(null);
   const [lastSettledResult, setLastSettledResult] = useState<Trade | null>(null);
+  const [latestSupportTicket, setLatestSupportTicket] = useState<SupportTicket | null>(null);
 
   const accountRef = useRef(account);
   useEffect(() => {
@@ -633,6 +635,12 @@ export const TradingProvider: React.FC<{ children: React.ReactNode }> = ({ child
               setTradeHistory([]);
               break;
 
+            case 'SUPPORT_TICKET_UPDATED':
+              if (action.ticket) {
+                setLatestSupportTicket(action.ticket);
+              }
+              break;
+
             case 'FORCE_LOGOUT': {
               const targetRole = action.targetRole || 'TRADER';
               const pathname = window.location.pathname;
@@ -887,6 +895,7 @@ export const TradingProvider: React.FC<{ children: React.ReactNode }> = ({ child
         theme,
         notification,
         lastSettledResult,
+        latestSupportTicket,
         selectAsset,
         setTimeframe,
         toggleTheme,
