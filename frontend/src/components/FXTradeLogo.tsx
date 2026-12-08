@@ -52,8 +52,9 @@ export const FXTradeLogo: React.FC<FXTradeLogoProps> = ({
     ? 'bg-sky-500/20 text-sky-400 border-sky-500/30'
     : 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30';
 
-  const gradId = `fgGrad_${variant}_${iconPx}`;
-  const glowId = `fgGlow_${variant}_${iconPx}`;
+  const gradId = `fxtGrad_${variant}_${iconPx}`;
+  const glowId = `fxtGlow_${variant}_${iconPx}`;
+  const accentColor = isAdmin ? '#FCD34D' : isManager ? '#38BDF8' : '#38BDF8';
 
   return (
     <div className={`flex items-center space-x-2.5 select-none ${className}`}>
@@ -103,94 +104,57 @@ export const FXTradeLogo: React.FC<FXTradeLogoProps> = ({
             width="92"
             height="92"
             rx="24"
-            fill="#121722"
+            fill="#0d121d"
             stroke={`url(#${gradId})`}
-            strokeWidth="2.5"
-            strokeOpacity="0.45"
+            strokeWidth="2.8"
+            strokeOpacity="0.65"
           />
 
           {/* Ambient Glow */}
           <circle
-            cx="58"
-            cy="44"
-            r="26"
-            fill={isAdmin ? '#F59E0B' : isManager ? '#0EA5E9' : '#00E676'}
-            opacity="0.15"
+            cx="52"
+            cy="50"
+            r="28"
+            fill={isAdmin ? '#F59E0B' : isManager ? '#0EA5E9' : '#10B981'}
+            opacity="0.16"
             filter={`url(#${glowId})`}
           />
 
-          {/* Candlestick 1 */}
-          <line
-            x1="28"
-            y1="46"
-            x2="28"
-            y2="70"
-            stroke={`url(#${gradId})`}
-            strokeWidth="2.5"
-            strokeLinecap="round"
-            opacity="0.8"
-          />
-          <rect
-            x="24"
-            y="52"
-            width="8"
-            height="14"
-            rx="2"
-            fill={`url(#${gradId})`}
-            opacity="0.85"
-          />
-
-          {/* Candlestick 2 */}
-          <line
-            x1="46"
-            y1="32"
-            x2="46"
-            y2="66"
-            stroke={`url(#${gradId})`}
-            strokeWidth="2.5"
-            strokeLinecap="round"
-          />
-          <rect
-            x="42"
-            y="38"
-            width="8"
-            height="22"
-            rx="2"
-            fill={`url(#${gradId})`}
-          />
-
-          {/* Candlestick 3 (High Alpha) */}
-          <line
-            x1="64"
-            y1="20"
-            x2="64"
-            y2="58"
-            stroke={isAdmin ? '#FCD34D' : isManager ? '#38BDF8' : '#00F5D4'}
-            strokeWidth="3"
-            strokeLinecap="round"
-          />
-          <rect
-            x="60"
-            y="26"
-            width="8"
-            height="26"
-            rx="2"
-            fill={`url(#${gradId})`}
-            filter={`url(#${glowId})`}
-          />
-
-          {/* Upward Growth Trend Arrow */}
+          {/* Geometric FX Monogram + Breakout Pulse */}
           <path
-            d="M 18 68 Q 42 60 72 24"
+            d="M 24 70 V 30 H 49"
             fill="none"
-            stroke={isAdmin ? '#FCD34D' : isManager ? '#38BDF8' : '#00F5D4'}
-            strokeWidth="3.5"
+            stroke="#FFFFFF"
+            strokeWidth="6.5"
             strokeLinecap="round"
             strokeLinejoin="round"
           />
+          <path
+            d="M 24 49 H 43"
+            fill="none"
+            stroke="#FFFFFF"
+            strokeWidth="6.5"
+            strokeLinecap="round"
+          />
+          <path
+            d="M 51 70 L 76 30"
+            fill="none"
+            stroke={`url(#${gradId})`}
+            strokeWidth="7"
+            strokeLinecap="round"
+            filter={`url(#${glowId})`}
+          />
+          <path
+            d="M 53 39 L 74 70"
+            fill="none"
+            stroke={accentColor}
+            strokeWidth="6"
+            strokeLinecap="round"
+            opacity="0.9"
+          />
           <polygon
-            points="72,24 61,26 69,34"
-            fill={isAdmin ? '#FCD34D' : isManager ? '#38BDF8' : '#00F5D4'}
+            points="79,26 67,29 76,38"
+            fill={accentColor}
           />
         </svg>
       </div>
