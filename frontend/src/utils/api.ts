@@ -35,3 +35,27 @@ export const apiUrl = (endpoint: string): string => {
   const cleanEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
   return `${base}${cleanEndpoint}`;
 };
+
+export const getAuthToken = (): string | null => {
+  if (typeof window === 'undefined') return null;
+  try {
+    return (
+      sessionStorage.getItem('fxtrade_tab_token') ||
+      localStorage.getItem('quotex_session_token') ||
+      localStorage.getItem('fxtrade_trader_token') ||
+      localStorage.getItem('fxtrade_manager_token') ||
+      localStorage.getItem('fxtrade_admin_token') ||
+      null
+    );
+  } catch {
+    return null;
+  }
+};
+
+export const getAuthHeaders = (): Record<string, string> => {
+  const token = getAuthToken();
+  return {
+    'Content-Type': 'application/json',
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+};

@@ -67,3 +67,10 @@ CREATE TABLE IF NOT EXISTS public.coupons (
   total_uses INTEGER DEFAULT 0,
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
+
+-- Enable Row Level Security (RLS) so public anon keys cannot read or mutate tables directly;
+-- the backend uses the Supabase service_role key which bypasses RLS safely.
+ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.transactions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.trades ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.coupons ENABLE ROW LEVEL SECURITY;

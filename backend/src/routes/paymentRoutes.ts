@@ -1,8 +1,9 @@
-import express, { Express } from 'express';
+﻿import express, { Express } from 'express';
 import { AdminManager } from '../admin/AdminManager.js';
 import { emailService } from '../services/EmailService.js';
 import { securityFirewall } from '../security/SecurityFirewall.js';
-import { sendToUser, sendToStaff } from '../ws/wsHub.js';
+import { sendToUser } from '../ws/wsHub.js';
+import { traderAccountSessions, activeStaffSessions } from '../services/sessionStore.js';
 
 export function registerPaymentRoutes(
   app: Express,
@@ -20,7 +21,9 @@ export function registerPaymentRoutes(
     });
   });
 
-  app.post('/api/payment/deposit-proof', express.json({ limit: '10mb' }), securityFirewall.getCashierRateLimiter(), (req, res) => {
+  const requireTrader = securityFirewall.requireTraderOrStaff(traderAccountSessions, activeStaffSessions);
+
+  app.post('/api/payment/deposit-proof', express.json({ limit: '10mb' }), securityFirewall.getCashierRateLimiter(), requireTrader, (req, res) => {
     const { userId, amount, currency, amountUSD, utrNumber, proofImage, promoCode, paymentRail, bankDetails, cryptoDetails } = req.body;
     const targetUserId = userId;
     if (!targetUserId) {
@@ -56,7 +59,7 @@ export function registerPaymentRoutes(
     if (finalUSD < minDepositUSD - 0.01) {
       return res.status(400).json({
         error: txnCurrency === 'INR'
-          ? `Minimum deposit is $${minDepositUSD} (₹${minDepositINR.toLocaleString()}).`
+          ? `Minimum deposit is $${minDepositUSD} (â‚¹${minDepositINR.toLocaleString()}).`
           : `Minimum deposit is $${minDepositUSD}.`,
       });
     }
@@ -67,7 +70,7 @@ export function registerPaymentRoutes(
 
     if (isCrypto && finalINR <= cryptoMinINR) {
       return res.status(400).json({
-        error: `Crypto deposit is only open for amounts above ₹${cryptoMinINR.toLocaleString()} (1 Lakh) and must be coordinated with our Support Team.`,
+        error: `Crypto deposit is only open for amounts above â‚¹${cryptoMinINR.toLocaleString()} (1 Lakh) and must be coordinated with our Support Team.`,
       });
     }
 
@@ -77,6 +80,11 @@ export function registerPaymentRoutes(
           ? 'Please enter the Crypto TxHash or Support Request Reference.'
           : 'Please enter a valid 12-digit UPI / Bank Transaction UTR Reference number',
       });
+    }
+
+    const imgCheck = securityFirewall.validateBase64Image(proofImage);
+    if (!imgCheck.valid) {
+      return res.status(400).json({ error: imgCheck.error || 'Invalid payment screenshot image.' });
     }
 
     const methodLabel = isCrypto
@@ -133,7 +141,7 @@ export function registerPaymentRoutes(
     });
   });
 
-  app.post('/api/payment/withdraw-request', securityFirewall.getCashierRateLimiter(), (req, res) => {
+  app.post('/api/payment/withdraw-request', securityFirewall.getCashierRateLimiter(), requireTrader, (req, res) => {
     const { userId, amount, amountUSD, payoutMethod, bankDetails, cryptoDetails } = req.body;
     const targetUserId = userId;
     if (!targetUserId) {
@@ -166,15 +174,15 @@ export function registerPaymentRoutes(
     if (enteredINR < minWithdrawalINR) {
       return res.status(400).json({
         error: user.currency === 'INR'
-          ? `Minimum withdrawal amount is ₹${minWithdrawalINR.toLocaleString()}.`
-          : `Minimum withdrawal amount is $${minWithdrawalUSD} (₹${minWithdrawalINR.toLocaleString()}).`,
+          ? `Minimum withdrawal amount is â‚¹${minWithdrawalINR.toLocaleString()}.`
+          : `Minimum withdrawal amount is $${minWithdrawalUSD} (â‚¹${minWithdrawalINR.toLocaleString()}).`,
       });
     }
 
     if (payoutMethod === 'CRYPTO') {
       if (enteredINR <= cryptoMinINR) {
         return res.status(400).json({
-          error: `Crypto withdrawal is only open for amounts above ₹${cryptoMinINR.toLocaleString()} (1 Lakh) and requires Support Team coordination.`,
+          error: `Crypto withdrawal is only open for amounts above â‚¹${cryptoMinINR.toLocaleString()} (1 Lakh) and requires Support Team coordination.`,
         });
       }
       if (!cryptoDetails?.walletAddress || cryptoDetails.walletAddress.trim().length < 10) {
@@ -262,132 +270,6 @@ export function registerPaymentRoutes(
       transactionId: txn.id,
       newBalance: user.realBalance,
       message: 'Withdrawal request submitted successfully! Within 24 working hours, your withdrawal will be deposited into your account once approved by our finance team.',
-    });
-  });
-
-  app.post('/api/payment/novupay/webhook', (req, res) => {
-    const { transactionId, userId, amountUSD, promoCode, paymentRail, status } = req.body;
-
-    if (status !== 'APPROVED') {
-      return res.status(400).json({ error: 'NovuPay transaction was not approved' });
-    }
-
-    const targetUserId = userId;
-    if (!targetUserId) {
-      return res.status(400).json({ error: 'Trader account ID is required.' });
-    }
-    const user = adminManager.getUser(targetUserId);
-
-    if (!user) {
-      return res.status(404).json({ error: 'Trader account not found' });
-    }
-
-    const amount = Number(amountUSD) || 100;
-    let bonus = 0;
-    let bonusText = '';
-
-    if (promoCode && promoCode.trim().length > 0) {
-      const couponRes = adminManager.validateCoupon(promoCode, amount, user.currency === 'USD' ? 'USD' : 'INR');
-      if (couponRes.valid) {
-        bonus = couponRes.bonus;
-        bonusText = ` (+ ${user.currency} ${bonus.toFixed(2)} ${promoCode.toUpperCase()} Bonus!)`;
-      }
-    }
-
-    const totalCredited = amount + bonus;
-    user.realBalance = Number((user.realBalance + totalCredited).toFixed(2));
-    user.requiredDepositTurnover = Number(((user.requiredDepositTurnover || 0) + amount).toFixed(2));
-    if (bonus > 0) {
-      user.lockedBonusBalance = Number(((user.lockedBonusBalance || 0) + bonus).toFixed(2));
-      user.requiredBonusTurnover = Number(((user.requiredBonusTurnover || 0) + bonus * 3).toFixed(2));
-    }
-    user.totalDepositedUSD = Number((user.totalDepositedUSD + amount).toFixed(2));
-
-    const refCode = transactionId || `NP-TXN-${Math.floor(Math.random() * 900000 + 100000)}`;
-    adminManager.addTransaction({
-      userId: user.id,
-      userName: user.name,
-      type: 'DEPOSIT',
-      amount,
-      currency: user.currency,
-      method: `NovuPay Orchestration (${paymentRail || 'Instant APM'}) [${refCode}]`,
-      promoCode,
-      status: 'APPROVED',
-    });
-
-    sendToUser(user.id, {
-      type: 'BALANCE_UPDATE',
-      userId: user.id,
-      demoBalance: user.demoBalance,
-      realBalance: user.realBalance,
-      activeAccountType: user.activeAccountType,
-      currency: user.currency,
-    });
-
-    sendToUser(user.id, {
-      type: 'TRANSACTION_SUCCESS',
-      userId: user.id,
-      message: `NovuPay Deposit of ${user.currency} ${amount.toFixed(2)}${bonusText} settled successfully! Ref: ${refCode}`,
-      demoBalance: user.demoBalance,
-      realBalance: user.realBalance,
-    });
-
-    res.json({
-      success: true,
-      status: 'SETTLED',
-      reference: refCode,
-      newBalance: user.realBalance,
-      message: 'NovuPay webhook settled and credited to live account.',
-    });
-  });
-
-  app.post('/api/payment/novupay/payout', (req, res) => {
-    const { userId, amount, payoutRail, destinationAddress } = req.body;
-    const targetUserId = userId;
-    if (!targetUserId) return res.status(400).json({ error: 'User ID is required' });
-    const user = adminManager.getUser(targetUserId);
-
-    if (!user) return res.status(404).json({ error: 'Trader account not found' });
-
-    const numAmount = Number(amount);
-    if (numAmount <= 0) return res.status(400).json({ error: 'Invalid payout amount' });
-    if (user.realBalance < numAmount) return res.status(400).json({ error: 'Insufficient live balance' });
-
-    user.realBalance = Number((user.realBalance - numAmount).toFixed(2));
-
-    const payoutRef = `NP-PO-${Math.floor(Math.random() * 900000 + 100000)}`;
-    const txn = adminManager.addTransaction({
-      userId: user.id,
-      userName: user.name,
-      type: 'WITHDRAWAL',
-      amount: numAmount,
-      currency: user.currency,
-      method: `NovuPay Payouts API (${payoutRail || 'Direct APM / Crypto'}) [${payoutRef}]`,
-      address: destinationAddress,
-      status: 'PENDING',
-    });
-
-    sendToUser(user.id, {
-      type: 'BALANCE_UPDATE',
-      userId: user.id,
-      demoBalance: user.demoBalance,
-      realBalance: user.realBalance,
-      activeAccountType: user.activeAccountType,
-      currency: user.currency,
-    });
-
-    if (user.email) {
-      emailService
-        .sendWithdrawalRequestedEmail(user.email, user.name, txn.amount, user.currency, txn.id, txn.method)
-        .catch((e) => console.error('[EMAIL] Failed to dispatch withdrawal requested email:', e));
-    }
-
-    res.json({
-      success: true,
-      reference: payoutRef,
-      transactionId: txn.id,
-      newBalance: user.realBalance,
-      message: `NovuPay Payout request for ${user.currency} ${numAmount.toFixed(2)} submitted for 1-click admin release!`,
     });
   });
 }

@@ -326,6 +326,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({
         setErrorMsg(data.error || 'Invalid verification code.');
       } else {
         if (data.token) {
+          sessionStorage.setItem('fxtrade_tab_token', data.token);
+          localStorage.setItem('fxtrade_trader_token', data.token);
           localStorage.setItem('quotex_session_token', data.token);
         }
         onLoginSuccess(data.user);

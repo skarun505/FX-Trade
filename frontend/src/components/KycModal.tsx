@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useTrading } from '../context/TradingContext';
-import { apiUrl } from '../utils/api';
+import { apiUrl, getAuthHeaders } from '../utils/api';
 import { 
   X, 
   ShieldCheck, 
@@ -108,7 +108,7 @@ export const KycModal: React.FC<KycModalProps> = ({ isOpen, onClose }) => {
     try {
       const res = await fetch(apiUrl('/api/user/kyc/submit'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders(),
         body: JSON.stringify({
           userId: account?.id,
           fullName: fullName.trim(),

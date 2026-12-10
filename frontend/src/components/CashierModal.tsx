@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import QRCode from 'qrcode';
 import { useTrading } from '../context/TradingContext';
 import { CURRENCY_CONFIGS, formatCurrency } from '../utils/currency';
-import { apiUrl } from '../utils/api';
+import { apiUrl, getAuthHeaders } from '../utils/api';
 import { DepositPaymentSettings } from '../types';
 import { 
   X, 
@@ -46,7 +46,7 @@ export const CashierModal: React.FC<CashierModalProps> = ({ isOpen, onClose, onO
   const fetchUserTransactions = () => {
     if (!account.id) return;
     setIsLoadingTxns(true);
-    fetch(apiUrl(`/api/user/${account.id}/transactions`))
+    fetch(apiUrl(`/api/user/${account.id}/transactions`), { headers: getAuthHeaders() })
       .then((res) => res.json())
       .then((data) => {
         if (data && Array.isArray(data.transactions)) {
@@ -207,7 +207,7 @@ export const CashierModal: React.FC<CashierModalProps> = ({ isOpen, onClose, onO
     try {
       const res = await fetch(apiUrl('/api/coupons/validate'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders(),
         body: JSON.stringify({
           code,
           depositAmount: numericDeposit,
@@ -342,7 +342,7 @@ Deposit Amount: ${curr.symbol}${numericDeposit.toLocaleString()} (${account.curr
     try {
       const response = await fetch(apiUrl('/api/payment/deposit-proof'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders(),
         body: JSON.stringify({
           userId: account.id,
           userName: account.name,
@@ -474,7 +474,7 @@ Deposit Amount: ${curr.symbol}${numericDeposit.toLocaleString()} (${account.curr
     try {
       const response = await fetch(apiUrl('/api/payment/withdraw-request'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders(),
         body: JSON.stringify({
           userId: account.id,
           amount: numericWithdraw,
@@ -501,7 +501,7 @@ Deposit Amount: ${curr.symbol}${numericDeposit.toLocaleString()} (${account.curr
         try {
           fetch(apiUrl('/api/user/bank-details'), {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: getAuthHeaders(),
             body: JSON.stringify({
               userId: account.id,
               bankName: bankName.trim(),

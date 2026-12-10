@@ -135,7 +135,7 @@ export function registerAuthRoutes(
     }
   
     // Generate 6-digit OTP
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    const otp = securityFirewall.generateOtp();
     pendingRegisterOtps.set(cleanEmail, {
       email: cleanEmail,
       name: cleanName,
@@ -171,8 +171,7 @@ export function registerAuthRoutes(
       success: true,
       message: emailSent
         ? `A 6-digit verification code has been dispatched to ${cleanEmail}. Please check your inbox.`
-        : `Verification code generated (${otp}). Brevo IP authorization is pending.`,
-      debugOtp: otp,
+        : `Verification code generated and queued for ${cleanEmail}. Please check your inbox shortly.`,
     });
   });
   
@@ -196,23 +195,18 @@ export function registerAuthRoutes(
       return res.status(400).json({ error: 'Invalid verification code. Please check your email and try again.' });
     }
   
-    const finalRealBal = realBalance !== undefined ? Number(realBalance) : (record.realBalance ?? 0);
-    const finalDemoBal = demoBalance !== undefined ? Number(demoBalance) : (record.demoBalance ?? 700000);
-    const finalVip = vipLevel || record.vipLevel || 'STANDARD';
-    const finalKyc = isKycVerified !== undefined ? Boolean(isKycVerified) : false;
-  
-    // OTP verified! Create official client account
+    const hashedPassword = record.password ? securityFirewall.hashPassword(record.password) : undefined;
+    // OTP verified! Create official client account (strictly enforce default balances & KYC=false for public signup)
     const createResult = adminManager.createUser({
       name: record.name,
       email: record.email,
       phone: record.phone,
-      password: record.password,
-      currency: record.currency as any || 'INR',
-      realBalance: finalRealBal,
-      demoBalance: finalDemoBal,
-      vipLevel: finalVip,
-      isKycVerified: finalKyc,
-      actor: actor,
+      password: hashedPassword,
+      currency: (record.currency as any) || 'INR',
+      realBalance: 0,
+      demoBalance: 700000,
+      vipLevel: 'STANDARD',
+      isKycVerified: false,
     });
   
     if (!createResult.success || !createResult.user) {
@@ -234,8 +228,8 @@ export function registerAuthRoutes(
       isKycVerified: createResult.user.isKycVerified,
     }).catch((err) => console.error('[EMAIL] Failed to send credentials email on register-otp:', err));
   
-    // Generate login session token
-    const sessionToken = `jwt_session_${createResult.user.id}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    // Generate cryptographically signed session token
+    const sessionToken = securityFirewall.issueSessionToken(createResult.user.id, 'TRADER');
     let accountSessions = traderAccountSessions.get(createResult.user.id);
     if (!accountSessions) {
       accountSessions = new Map<string, ActiveSession>();
@@ -277,7 +271,7 @@ export function registerAuthRoutes(
       return res.status(403).json({ error: 'This trading account has been suspended. Please contact Customer Care.' });
     }
   
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    const otp = securityFirewall.generateOtp();
     pendingLoginOtps.set(cleanEmail, {
       email: cleanEmail,
       userId: user.id,
@@ -308,8 +302,7 @@ export function registerAuthRoutes(
       success: true,
       message: emailSent
         ? `A 6-digit login verification code has been dispatched to ${cleanEmail}.`
-        : `Login security code generated (${otp}).`,
-      debugOtp: otp,
+        : `Login security code queued for ${cleanEmail}. Please check your inbox shortly.`,
     });
   });
   
@@ -339,7 +332,7 @@ export function registerAuthRoutes(
       return res.status(404).json({ error: 'Account not found.' });
     }
   
-    const sessionToken = `jwt_session_${found.id}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    const sessionToken = securityFirewall.issueSessionToken(found.id, (found.role || 'TRADER').toUpperCase());
     // Reset failed login attempts on successful OTP login
     failedAttemptsMap.delete(found.id);
   
@@ -422,7 +415,9 @@ export function registerAuthRoutes(
     }
   
     const expectedPassword = (found.id === 'usr_admin_001' ? '@Akarun505' : found.password) || (found.id === 'usr_manager_ops_01' ? 'manager123' : 'fxtrade123');
-    const isMatch = rawPass === expectedPassword || rawPass.trim() === expectedPassword.trim();
+    const isMatch =
+      securityFirewall.verifyPassword(rawPass, expectedPassword) ||
+      securityFirewall.verifyPassword(rawPass.trim(), expectedPassword.trim());
     if (!isMatch) {
       const prevFails = failedAttemptsMap.get(found.id)?.count || 0;
       const currentFails = prevFails + 1;
@@ -444,7 +439,7 @@ export function registerAuthRoutes(
   
     const userRole = (found.role || 'TRADER').toUpperCase();
     const isStaff = userRole === 'ADMIN' || userRole === 'MANAGER';
-    const sessionToken = `jwt_session_${found.id}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    const sessionToken = securityFirewall.issueSessionToken(found.id, (found.role || 'TRADER').toUpperCase());
   
     // ================= ADMIN & MANAGER LOGINS: INDEPENDENT =================
     // Managers and Admins are NOT linked to trader concurrency limits.

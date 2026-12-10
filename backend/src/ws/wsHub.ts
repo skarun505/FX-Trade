@@ -4,6 +4,7 @@ import { MarketEngine } from '../market/MarketEngine.js';
 import { SettlementEngine } from '../engine/SettlementEngine.js';
 import { AdminManager } from '../admin/AdminManager.js';
 import { securityFirewall } from '../security/SecurityFirewall.js';
+import { traderAccountSessions, activeStaffSessions } from '../services/sessionStore.js';
 import { WSClientAction, WSServerAction } from '../types.js';
 
 export interface ClientSession {
@@ -198,11 +199,32 @@ export function attachWebSocketHub(
       // Ignore malformed request URL
     }
 
+    const resolveVerifiedUser = (token?: string, claimedUserId?: string): string | undefined => {
+      if (!token) return undefined;
+      for (const s of activeStaffSessions.values()) {
+        if (s.token === token) return claimedUserId || s.userId;
+      }
+      for (const [uid, sessMap] of traderAccountSessions.entries()) {
+        if (sessMap.has(token)) {
+          return !claimedUserId || claimedUserId === uid ? uid : undefined;
+        }
+      }
+      const verified = securityFirewall.verifySessionToken(token);
+      if (verified) {
+        if (verified.role === 'ADMIN' || verified.role === 'MANAGER') {
+          return claimedUserId || verified.userId;
+        }
+        return !claimedUserId || claimedUserId === verified.userId ? verified.userId : undefined;
+      }
+      return undefined;
+    };
+
+    const verifiedInitialUserId = resolveVerifiedUser(queryToken, queryUserId);
     const session: ClientSession = {
       ws,
       subscribedAsset: defaultAsset,
       timeframe: 5,
-      userId: queryUserId,
+      userId: verifiedInitialUserId,
       sessionToken: queryToken,
     };
     clients.set(ws, session);
@@ -271,12 +293,13 @@ export function attachWebSocketHub(
         switch (action.type) {
           case 'CLIENT_AUTH': {
             if (action.token) session.sessionToken = action.token;
-            if (action.userId) {
-              session.userId = action.userId;
-              const user = adminManager.getUser(action.userId);
+            const verifiedUid = resolveVerifiedUser(session.sessionToken, action.userId);
+            if (verifiedUid) {
+              session.userId = verifiedUid;
+              const user = adminManager.getUser(verifiedUid);
               if (user) {
                 session.role = user.role;
-                const { activeTrades, tradeHistory } = settlementEngine.getTradesForUser(action.userId);
+                const { activeTrades, tradeHistory } = settlementEngine.getTradesForUser(verifiedUid);
                 sendToClient(ws, {
                   type: 'INIT_STATE',
                   account: user,
@@ -339,7 +362,7 @@ export function attachWebSocketHub(
               break;
             }
 
-            const targetUserId = (action as any).userId || session.userId;
+            const targetUserId = resolveVerifiedUser(session.sessionToken, (action as any).userId || session.userId);
             if (!targetUserId) {
               sendToClient(ws, { type: 'ERROR', message: 'Authentication required. Please sign in to trade.' });
               break;

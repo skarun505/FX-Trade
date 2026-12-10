@@ -23,6 +23,8 @@ export function registerStaffRoutes(
   const { marketEngine, settlementEngine, adminManager } = deps;
   // ================= ADMIN DASHBOARD ENDPOINTS =================
   app.use('/api/admin', securityFirewall.requireAdmin(activeStaffSessions, adminManager));
+  app.use('/api/manager', securityFirewall.requireManagerOrAdmin(activeStaffSessions, adminManager));
+  const requireTrader = securityFirewall.requireTraderOrStaff(traderAccountSessions, activeStaffSessions);
   app.get('/api/admin/overview', (req, res) => {
     res.json(adminManager.getOverview());
   });
@@ -737,13 +739,18 @@ export function registerStaffRoutes(
   });
   
   // ================= KYC ENDPOINTS (AADHAAR BASED) =================
-  app.post('/api/user/kyc/submit', express.json({ limit: '10mb' }), (req: express.Request, res: express.Response) => {
+  app.post('/api/user/kyc/submit', express.json({ limit: '10mb' }), requireTrader, (req: express.Request, res: express.Response) => {
     const { userId, fullName, aadhaarNumber, dob, gender, frontImage, backImage } = req.body;
     if (!userId || !fullName || !aadhaarNumber) {
       return res.status(400).json({ error: 'User ID, Full Legal Name, and 12-digit Aadhaar Number are required.' });
     }
     if (!frontImage || !backImage) {
       return res.status(400).json({ error: 'Both Front and Back photos of Aadhaar Card are strictly mandatory.' });
+    }
+    const frontCheck = securityFirewall.validateBase64Image(frontImage);
+    const backCheck = securityFirewall.validateBase64Image(backImage);
+    if (!frontCheck.valid || !backCheck.valid) {
+      return res.status(400).json({ error: frontCheck.error || backCheck.error || 'Invalid Aadhaar image format.' });
     }
     const result = adminManager.submitKycData(String(userId), { fullName, aadhaarNumber, dob, gender, frontImage, backImage });
     if (!result.success) return res.status(400).json({ error: result.error });
@@ -803,7 +810,7 @@ export function registerStaffRoutes(
   });
   
   // ================= BANK DETAILS LOCK & EDIT =================
-  app.post('/api/user/bank-details', (req: express.Request, res: express.Response) => {
+  app.post('/api/user/bank-details', requireTrader, (req: express.Request, res: express.Response) => {
     const { userId, ...details } = req.body;
     if (!userId) return res.status(400).json({ error: 'User ID is required' });
     const result = adminManager.saveBankDetails(String(userId), details, false);

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useTrading } from '../context/TradingContext';
-import { apiUrl } from '../utils/api';
+import { apiUrl, getAuthHeaders } from '../utils/api';
 import { SupportTicket, SupportTicketCategory } from '../types';
 import {
   X,
@@ -61,7 +61,7 @@ export const SupportChatModal: React.FC<SupportChatModalProps> = ({
     if (!account.id) return;
     setIsLoading(true);
     try {
-      const res = await fetch(apiUrl(`/api/support/tickets/user/${account.id}`));
+      const res = await fetch(apiUrl(`/api/support/tickets/user/${account.id}`), { headers: getAuthHeaders() });
       const data = await res.json();
       if (data?.success && Array.isArray(data.tickets)) {
         setTickets(data.tickets);
@@ -121,7 +121,7 @@ export const SupportChatModal: React.FC<SupportChatModalProps> = ({
     try {
       const res = await fetch(apiUrl('/api/support/tickets'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders(),
         body: JSON.stringify({
           userId: account.id,
           category,
@@ -155,7 +155,7 @@ export const SupportChatModal: React.FC<SupportChatModalProps> = ({
     try {
       const res = await fetch(apiUrl(`/api/support/tickets/${activeTicket.id}/messages`), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders(),
         body: JSON.stringify({
           userId: account.id,
           text: textToSend,

@@ -3,6 +3,7 @@ import { AdminManager } from '../admin/AdminManager.js';
 import { SupportManager } from '../services/SupportManager.js';
 import { securityFirewall } from '../security/SecurityFirewall.js';
 import { sendToStaff, sendToUser } from '../ws/wsHub.js';
+import { traderAccountSessions, activeStaffSessions } from '../services/sessionStore.js';
 import { SupportTicketCategory, SupportTicketStatus, UserRole } from '../types.js';
 
 export function registerSupportRoutes(
@@ -19,8 +20,10 @@ export function registerSupportRoutes(
     sendToStaff({ type: 'SUPPORT_TICKET_UPDATED', ticket });
   };
 
+  const requireTrader = securityFirewall.requireTraderOrStaff(traderAccountSessions, activeStaffSessions);
+
   // ================= TRADER SUPPORT TICKET & CHAT ENDPOINTS =================
-  app.post('/api/support/tickets', (req: express.Request, res: express.Response) => {
+  app.post('/api/support/tickets', requireTrader, (req: express.Request, res: express.Response) => {
     const { userId, category, subject, message } = req.body || {};
     if (!userId) return res.status(400).json({ error: 'userId is required' });
 
@@ -58,14 +61,14 @@ export function registerSupportRoutes(
     res.json({ success: true, ticket });
   });
 
-  app.get('/api/support/tickets/user/:userId', (req: express.Request, res: express.Response) => {
+  app.get('/api/support/tickets/user/:userId', requireTrader, (req: express.Request, res: express.Response) => {
     const userId = String(req.params.userId || '');
     if (!userId) return res.status(400).json({ error: 'userId is required' });
     const tickets = supportManager.getTicketsForUser(userId);
     res.json({ success: true, tickets });
   });
 
-  app.post('/api/support/tickets/:ticketId/messages', (req: express.Request, res: express.Response) => {
+  app.post('/api/support/tickets/:ticketId/messages', requireTrader, (req: express.Request, res: express.Response) => {
     const ticketId = String(req.params.ticketId || '');
     const { userId, text } = req.body || {};
     if (!userId) return res.status(400).json({ error: 'userId is required' });

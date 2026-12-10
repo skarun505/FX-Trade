@@ -2,6 +2,8 @@ import express, { Express } from 'express';
 import { MarketEngine } from '../market/MarketEngine.js';
 import { SettlementEngine } from '../engine/SettlementEngine.js';
 import { AdminManager } from '../admin/AdminManager.js';
+import { securityFirewall } from '../security/SecurityFirewall.js';
+import { traderAccountSessions, activeStaffSessions } from '../services/sessionStore.js';
 
 export function registerPublicRoutes(
   app: Express,
@@ -43,13 +45,15 @@ export function registerPublicRoutes(
     res.json(settlementEngine.getAccount(userId));
   });
 
-  app.get('/api/user/:userId/transactions', (req, res) => {
-    const { userId } = req.params;
+  const requireTrader = securityFirewall.requireTraderOrStaff(traderAccountSessions, activeStaffSessions);
+
+  app.get('/api/user/:userId/transactions', requireTrader, (req, res) => {
+    const userId = String(req.params.userId || '');
     const txns = adminManager.getTransactionsForUser(userId);
     res.json({ success: true, transactions: txns });
   });
 
-  app.post('/api/user/daily-checkin', (req, res) => {
+  app.post('/api/user/daily-checkin', requireTrader, (req, res) => {
     const { userId } = req.body || {};
     if (!userId) return res.status(400).json({ error: 'userId is required' });
     const result = adminManager.claimDailyStreak(userId);

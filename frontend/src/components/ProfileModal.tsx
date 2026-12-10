@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useTrading } from '../context/TradingContext';
 import { CURRENCY_CONFIGS, formatCurrency } from '../utils/currency';
-import { apiUrl } from '../utils/api';
+import { apiUrl, getAuthHeaders } from '../utils/api';
 import {
   X,
   ShieldCheck,
@@ -71,7 +71,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
     try {
       const res = await fetch(apiUrl('/api/user/daily-checkin'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders(),
         body: JSON.stringify({ userId: account.id }),
       });
       const data = await res.json();
@@ -105,7 +105,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
         localStorage.getItem('fxtrade_auth_token');
       await fetch(apiUrl('/api/auth/logout'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders(),
         body: JSON.stringify({ token, userId: account.id }),
       });
     } catch {}

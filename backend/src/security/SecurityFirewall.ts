@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
+import crypto from 'crypto';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 
@@ -13,6 +14,101 @@ export interface SecurityAuditEntry {
 class SecurityFirewall {
   private auditLog: SecurityAuditEntry[] = [];
   private maxLogs = 500;
+  private readonly tokenSecret: string =
+    process.env.SESSION_SECRET ||
+    process.env.JWT_SECRET ||
+    crypto.randomBytes(32).toString('hex');
+
+  public generateOtp(): string {
+    return crypto.randomInt(100000, 1000000).toString();
+  }
+
+  public issueSessionToken(userId: string, role: string): string {
+    const payload = {
+      userId,
+      role,
+      iat: Date.now(),
+      nonce: crypto.randomBytes(16).toString('hex'),
+    };
+    const payloadB64 = Buffer.from(JSON.stringify(payload)).toString('base64url');
+    const sig = crypto.createHmac('sha256', this.tokenSecret).update(payloadB64).digest('base64url');
+    return `fxt_${payloadB64}.${sig}`;
+  }
+
+  public verifySessionToken(token?: string): { userId: string; role: string; iat: number } | null {
+    if (!token || typeof token !== 'string' || !token.startsWith('fxt_')) return null;
+    const body = token.slice(4);
+    const dotIdx = body.indexOf('.');
+    if (dotIdx <= 0) return null;
+
+    const payloadB64 = body.slice(0, dotIdx);
+    const sigB64 = body.slice(dotIdx + 1);
+    if (!payloadB64 || !sigB64) return null;
+
+    const expectedSig = crypto.createHmac('sha256', this.tokenSecret).update(payloadB64).digest('base64url');
+    const sigBuf = Buffer.from(sigB64);
+    const expectedBuf = Buffer.from(expectedSig);
+    if (sigBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(sigBuf, expectedBuf)) {
+      return null;
+    }
+
+    try {
+      const parsed = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8'));
+      if (!parsed?.userId || !parsed?.role) return null;
+      return { userId: String(parsed.userId), role: String(parsed.role), iat: Number(parsed.iat) || 0 };
+    } catch {
+      return null;
+    }
+  }
+
+  public hashPassword(password: string): string {
+    const salt = crypto.randomBytes(16).toString('hex');
+    const hash = crypto.scryptSync(password, salt, 64).toString('hex');
+    return `scrypt:${salt}:${hash}`;
+  }
+
+  public verifyPassword(inputPassword: string, storedPassword?: string): boolean {
+    if (!storedPassword || typeof inputPassword !== 'string') return false;
+    if (storedPassword.startsWith('scrypt:')) {
+      const parts = storedPassword.split(':');
+      if (parts.length !== 3) return false;
+      const [, salt, hexHash] = parts;
+      const derived = crypto.scryptSync(inputPassword, salt, 64);
+      const expected = Buffer.from(hexHash, 'hex');
+      if (derived.length !== expected.length) return false;
+      return crypto.timingSafeEqual(derived, expected);
+    }
+    const a = Buffer.from(inputPassword);
+    const b = Buffer.from(storedPassword);
+    if (a.length !== b.length) return false;
+    return crypto.timingSafeEqual(a, b);
+  }
+
+  public validateBase64Image(dataUrl?: string, maxBytes: number = 7 * 1024 * 1024): { valid: boolean; error?: string } {
+    if (!dataUrl) return { valid: true };
+    if (typeof dataUrl !== 'string') return { valid: false, error: 'Invalid image payload.' };
+    const match = /^data:image\/(png|jpeg|jpg|webp);base64,([A-Za-z0-9+/=]+)$/i.exec(dataUrl.trim());
+    if (!match) {
+      return { valid: false, error: 'Only PNG, JPEG, or WEBP image uploads are permitted.' };
+    }
+    const approxBytes = Math.floor((match[2].length * 3) / 4);
+    if (approxBytes > maxBytes) {
+      return { valid: false, error: 'Uploaded image exceeds maximum allowed size (7MB).' };
+    }
+    return { valid: true };
+  }
+
+  public extractBearerToken(req: Request): string | undefined {
+    const authHeader = req.headers.authorization;
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+      return authHeader.slice(7).trim();
+    }
+    const staffHdr = req.headers['x-staff-token'];
+    if (typeof staffHdr === 'string' && staffHdr.trim()) return staffHdr.trim();
+    const sessHdr = req.headers['x-session-token'];
+    if (typeof sessHdr === 'string' && sessHdr.trim()) return sessHdr.trim();
+    return undefined;
+  }
 
   /**
    * Layer 1: HTTP Security Headers & WAF Configuration
@@ -105,45 +201,33 @@ class SecurityFirewall {
    */
   public requireAdmin(activeStaffSessions: Map<string, any>, adminManager?: any) {
     return (req: Request, res: Response, next: NextFunction) => {
-      const authHeader = req.headers.authorization;
-      const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : (req.headers['x-staff-token'] as string);
-
+      const token = this.extractBearerToken(req);
       if (!token) {
-        // In local development or desktop sessions, check query/body token
-        const altToken = (req.query.token as string) || req.body?.token;
-        if (altToken) {
-          const session = Array.from(activeStaffSessions.values()).find((s: any) => s.token === altToken);
-          if (session && session.role === 'ADMIN') return next();
-        }
-
-        // Check if there is an active admin session registered
-        const hasAdminSession = Array.from(activeStaffSessions.values()).some((s: any) => s.role === 'ADMIN');
-        if (hasAdminSession) return next();
-
         this.logSecurityEvent({
           type: 'UNAUTHORIZED_ACCESS',
           ip: this.getClientIp(req),
           endpoint: req.originalUrl,
-          details: 'Unauthenticated attempt to access ROOT Master Admin endpoint.',
+          details: 'Missing token on ROOT Master Admin endpoint.',
         });
-        return res.status(403).json({ error: 'Access Denied: Master Admin privileges required.', code: 'FORBIDDEN_ROOT' });
+        return res.status(401).json({ error: 'Authentication required: Master Admin token missing.', code: 'UNAUTHORIZED' });
       }
 
       let session = Array.from(activeStaffSessions.values()).find((s: any) => s.token === token);
-
-      // Auto-rehydrate valid admin session if server restarted on cloud hosts
-      if (!session && token.startsWith('jwt_session_usr_admin') && adminManager) {
-        const adminUser = adminManager.getUser('usr_admin_001');
-        if (adminUser && adminUser.role === 'ADMIN') {
-          session = {
-            token,
-            userId: adminUser.id,
-            userName: adminUser.name,
-            role: 'ADMIN',
-            loginTime: Date.now(),
-            lastSeen: Date.now(),
-          };
-          activeStaffSessions.set(adminUser.id, session);
+      if (!session) {
+        const verified = this.verifySessionToken(token);
+        if (verified && verified.role === 'ADMIN') {
+          const adminUser = adminManager?.getUser(verified.userId);
+          if (adminUser && adminUser.role === 'ADMIN') {
+            session = {
+              token,
+              userId: adminUser.id,
+              userName: adminUser.name,
+              role: 'ADMIN',
+              loginTime: verified.iat || Date.now(),
+              lastSeen: Date.now(),
+            };
+            activeStaffSessions.set(adminUser.id, session);
+          }
         }
       }
 
@@ -155,6 +239,116 @@ class SecurityFirewall {
           details: `Invalid or non-admin token attempted: ${token.slice(0, 10)}...`,
         });
         return res.status(403).json({ error: 'Access Denied: Invalid or expired Admin session.', code: 'FORBIDDEN_ROOT' });
+      }
+
+      next();
+    };
+  }
+
+  public requireManagerOrAdmin(activeStaffSessions: Map<string, any>, adminManager?: any) {
+    return (req: Request, res: Response, next: NextFunction) => {
+      const token = this.extractBearerToken(req);
+      if (!token) {
+        this.logSecurityEvent({
+          type: 'UNAUTHORIZED_ACCESS',
+          ip: this.getClientIp(req),
+          endpoint: req.originalUrl,
+          details: 'Missing token on Manager/Operations Desk endpoint.',
+        });
+        return res.status(401).json({ error: 'Authentication required: Staff token missing.', code: 'UNAUTHORIZED' });
+      }
+
+      let session = Array.from(activeStaffSessions.values()).find((s: any) => s.token === token);
+      if (!session) {
+        const verified = this.verifySessionToken(token);
+        if (verified && (verified.role === 'MANAGER' || verified.role === 'ADMIN')) {
+          const staffUser = adminManager?.getUser(verified.userId);
+          if (staffUser && (staffUser.role === 'MANAGER' || staffUser.role === 'ADMIN')) {
+            session = {
+              token,
+              userId: staffUser.id,
+              userName: staffUser.name,
+              role: staffUser.role,
+              loginTime: verified.iat || Date.now(),
+              lastSeen: Date.now(),
+            };
+            activeStaffSessions.set(staffUser.id, session);
+          }
+        }
+      }
+
+      if (!session || (session.role !== 'MANAGER' && session.role !== 'ADMIN')) {
+        this.logSecurityEvent({
+          type: 'FORGED_TOKEN',
+          ip: this.getClientIp(req),
+          endpoint: req.originalUrl,
+          details: `Invalid or unauthorized staff token attempted: ${token.slice(0, 10)}...`,
+        });
+        return res.status(403).json({ error: 'Access Denied: Manager or Admin privileges required.', code: 'FORBIDDEN_STAFF' });
+      }
+
+      next();
+    };
+  }
+
+  public requireTraderOrStaff(
+    traderAccountSessions: Map<string, Map<string, any>>,
+    activeStaffSessions: Map<string, any>
+  ) {
+    return (req: Request, res: Response, next: NextFunction) => {
+      const token = this.extractBearerToken(req);
+      if (!token) {
+        this.logSecurityEvent({
+          type: 'UNAUTHORIZED_ACCESS',
+          ip: this.getClientIp(req),
+          endpoint: req.originalUrl,
+          details: 'Missing session token on protected trader endpoint.',
+        });
+        return res.status(401).json({ error: 'Authentication required. Please sign in again.' });
+      }
+
+      // Check active staff session
+      const staffSession = Array.from(activeStaffSessions.values()).find((s: any) => s.token === token);
+      if (staffSession && (staffSession.role === 'ADMIN' || staffSession.role === 'MANAGER')) {
+        return next();
+      }
+
+      // Check active trader session or HMAC token
+      let authedUserId: string | null = null;
+      for (const [uid, sessMap] of traderAccountSessions.entries()) {
+        if (sessMap.has(token)) {
+          authedUserId = uid;
+          break;
+        }
+      }
+
+      if (!authedUserId) {
+        const verified = this.verifySessionToken(token);
+        if (verified) {
+          if (verified.role === 'ADMIN' || verified.role === 'MANAGER') {
+            return next();
+          }
+          authedUserId = verified.userId;
+        }
+      }
+
+      if (!authedUserId) {
+        return res.status(401).json({ error: 'Invalid or expired session. Please sign in again.' });
+      }
+
+      const targetUserId =
+        (req.params?.userId as string) ||
+        (req.body?.userId as string) ||
+        (req.query?.userId as string);
+
+      if (targetUserId && targetUserId !== authedUserId) {
+        this.logSecurityEvent({
+          type: 'UNAUTHORIZED_ACCESS',
+          ip: this.getClientIp(req),
+          endpoint: req.originalUrl,
+          details: `IDOR blocked: ${authedUserId} attempted access for ${targetUserId}`,
+        });
+        return res.status(403).json({ error: 'Access Denied: You can only access your own account resources.' });
       }
 
       next();
@@ -200,7 +394,7 @@ class SecurityFirewall {
     if (typeof forwarded === 'string') {
       return forwarded.split(',')[0].trim();
     }
-    return req.socket.remoteAddress || '127.0.0.1';
+    return req.socket?.remoteAddress || '127.0.0.1';
   }
 
   /**

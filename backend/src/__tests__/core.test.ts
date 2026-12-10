@@ -33,6 +33,54 @@ describe('SecurityFirewall', () => {
     assert.equal(res.valid, true);
     assert.equal(res.amount, 123.46);
   });
+
+  it('issues and verifies HMAC session tokens and rejects forged tokens', () => {
+    const token = securityFirewall.issueSessionToken('usr_123', 'TRADER');
+    assert.ok(token.startsWith('fxt_'));
+    const verified = securityFirewall.verifySessionToken(token);
+    assert.equal(verified?.userId, 'usr_123');
+    assert.equal(verified?.role, 'TRADER');
+    assert.equal(securityFirewall.verifySessionToken(`${token}tampered`), null);
+    assert.equal(securityFirewall.verifySessionToken('jwt_session_fake_123'), null);
+  });
+
+  it('hashes and verifies scrypt passwords', () => {
+    const hashed = securityFirewall.hashPassword('StrongPass@2026');
+    assert.ok(hashed.startsWith('scrypt:'));
+    assert.equal(securityFirewall.verifyPassword('StrongPass@2026', hashed), true);
+    assert.equal(securityFirewall.verifyPassword('WrongPass', hashed), false);
+  });
+
+  it('validates image uploads and rejects SVG/script payloads', () => {
+    assert.equal(securityFirewall.validateBase64Image('data:image/png;base64,iVBORw0KGgo=').valid, true);
+    assert.equal(securityFirewall.validateBase64Image('data:image/svg+xml;base64,PHN2Zz4=').valid, false);
+    assert.equal(securityFirewall.validateBase64Image('javascript:alert(1)').valid, false);
+  });
+
+  it('blocks unauthenticated requests to requireAdmin even when an admin session is active', () => {
+    const staffSessions = new Map<string, any>();
+    staffSessions.set('usr_admin_001', { token: 't_admin', userId: 'usr_admin_001', role: 'ADMIN' });
+    const mw = securityFirewall.requireAdmin(staffSessions);
+
+    let statusCode = 200;
+    let nextCalled = false;
+    const mockReq: any = { headers: {}, originalUrl: '/api/admin/overview', ip: '127.0.0.1' };
+    const mockRes: any = {
+      status(code: number) {
+        statusCode = code;
+        return this;
+      },
+      json() {
+        return this;
+      },
+    };
+    mw(mockReq, mockRes, () => {
+      nextCalled = true;
+    });
+
+    assert.equal(nextCalled, false);
+    assert.equal(statusCode, 401);
+  });
 });
 
 describe('SettlementEngine', () => {
