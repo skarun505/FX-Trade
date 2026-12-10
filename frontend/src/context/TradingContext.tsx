@@ -84,11 +84,11 @@ const getSessionAsset = (): string => {
 const getSessionTimeframe = (): TimeframeInterval => {
   try {
     const session = sessionStorage.getItem('quotex_session_timeframe');
-    if (session && ['5s', '15s', '30s', '1m', '5m', '15m', '30m', '1h', '1d'].includes(session)) {
+    if (session && ['5s', '15s', '30s', '1m', '5m', '15m', '1h', '4h', '1d'].includes(session)) {
       return session as TimeframeInterval;
     }
   } catch {}
-  return '5s';
+  return '1m';
 };
 
 export const TradingProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {

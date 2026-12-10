@@ -78,7 +78,7 @@ export function attachWebSocketHub(
   marketEngine.on('candle_update', ({ assetId, candle }) => {
     for (const session of clients.values()) {
       if (session.subscribedAsset === assetId && session.ws.readyState === WebSocket.OPEN) {
-        const tf = session.timeframe || 5;
+        const tf = session.timeframe || 60;
         const activeCandle = marketEngine.getCurrentCandle(assetId, tf) || candle;
         session.ws.send(
           JSON.stringify({
@@ -223,7 +223,7 @@ export function attachWebSocketHub(
     const session: ClientSession = {
       ws,
       subscribedAsset: defaultAsset,
-      timeframe: 5,
+      timeframe: 60,
       userId: verifiedInitialUserId,
       sessionToken: queryToken,
     };
