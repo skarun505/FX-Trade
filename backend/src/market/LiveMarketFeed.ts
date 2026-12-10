@@ -138,6 +138,16 @@ export async function fetchYahooHistoricalCandles(
 export class LiveMarketFeed extends EventEmitter {
   private pollTimer: NodeJS.Timeout | null = null;
   private isRunning = false;
+  private cryptoSymbols = [
+    'BTCUSDT',
+    'ETHUSDT',
+    'SOLUSDT',
+    'BNBUSDT',
+    'DOGEUSDT',
+    'XRPUSDT',
+    'ADAUSDT',
+    'AVAXUSDT',
+  ];
 
   public start() {
     if (this.isRunning) return;
@@ -145,7 +155,7 @@ export class LiveMarketFeed extends EventEmitter {
     this.pollAllQuotes();
     this.pollTimer = setInterval(() => {
       this.pollAllQuotes();
-    }, 4000);
+    }, 2000);
     this.pollTimer.unref();
   }
 
@@ -157,13 +167,42 @@ export class LiveMarketFeed extends EventEmitter {
     }
   }
 
+  private async pollBinanceRestQuotes() {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 2500);
+      const res = await fetch(
+        `https://api.binance.com/api/v3/ticker/price?symbols=${encodeURIComponent(JSON.stringify(this.cryptoSymbols))}`,
+        { signal: controller.signal }
+      );
+      clearTimeout(timer);
+      if (!res.ok) return;
+      const rows: any[] = await res.json();
+      if (!Array.isArray(rows)) return;
+      const now = Math.floor(Date.now() / 1000);
+      for (const row of rows) {
+        const price = parseFloat(row.price);
+        if (row.symbol && Number.isFinite(price) && price > 0) {
+          this.emit('crypto_fallback_price', {
+            assetId: row.symbol,
+            price,
+            time: now,
+          });
+        }
+      }
+    } catch {
+      // ignore transient network errors
+    }
+  }
+
   private async pollAllQuotes() {
     const entries = Object.entries(YAHOO_SYMBOL_MAP);
-    await Promise.allSettled(
-      entries.map(async ([assetId, ySymbol]) => {
+    await Promise.allSettled([
+      this.pollBinanceRestQuotes(),
+      ...entries.map(async ([assetId, ySymbol]) => {
         try {
           const controller = new AbortController();
-          const timer = setTimeout(() => controller.abort(), 3500);
+          const timer = setTimeout(() => controller.abort(), 5000);
           const res = await fetch(
             `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ySymbol)}?interval=1m&range=1d`,
             {
@@ -190,7 +229,7 @@ export class LiveMarketFeed extends EventEmitter {
         } catch {
           // ignore transient network errors
         }
-      })
-    );
+      }),
+    ]);
   }
 }

@@ -23,6 +23,7 @@ interface AssetState {
   sentiment: Sentiment;
   lastRealTickAt?: number;
   lastRealPrice?: number;
+  hasRebasedSubMinute?: boolean;
 }
 
 function createSeededRandom(seed: number) {
@@ -166,7 +167,7 @@ export class MarketEngine extends EventEmitter {
       isRealFeed?: boolean;
     }> = [
       // Major Crypto (Live Binance Stream) - Fixed 99% Return
-      { id: 'BTCUSDT', name: 'Bitcoin (BTC/USDT)', category: 'crypto', payout: 99, basePrice: 69500.00, decimalPlaces: 2, volatility: 22.0, isRealFeed: true },
+      { id: 'BTCUSDT', name: 'Bitcoin (BTC/USDT)', category: 'crypto', payout: 99, basePrice: 48800.00, decimalPlaces: 2, volatility: 22.0, isRealFeed: true },
       { id: 'ETHUSDT', name: 'Ethereum (ETH/USDT)', category: 'crypto', payout: 99, basePrice: 2545.00, decimalPlaces: 2, volatility: 1.4, isRealFeed: true },
       { id: 'SOLUSDT', name: 'Solana (SOL/USDT)', category: 'crypto', payout: 99, basePrice: 179.20, decimalPlaces: 2, volatility: 0.28, isRealFeed: true },
       { id: 'BNBUSDT', name: 'BNB (BNB/USDT)', category: 'crypto', payout: 99, basePrice: 585.50, decimalPlaces: 2, volatility: 0.45, isRealFeed: true },
@@ -176,25 +177,25 @@ export class MarketEngine extends EventEmitter {
       { id: 'AVAXUSDT', name: 'Avalanche (AVAX/USDT)', category: 'crypto', payout: 99, basePrice: 26.80, decimalPlaces: 2, volatility: 0.08, isRealFeed: true },
 
       // Forex OTC Currency Pairs - Fixed 99% Return
-      { id: 'EURUSD_OTC', name: 'EUR/USD (OTC)', category: 'forex', payout: 99, basePrice: 1.08640, decimalPlaces: 5, volatility: 0.00015 },
-      { id: 'GBPUSD_OTC', name: 'GBP/USD (OTC)', category: 'forex', payout: 99, basePrice: 1.29820, decimalPlaces: 5, volatility: 0.00018 },
-      { id: 'USDJPY_OTC', name: 'USD/JPY (OTC)', category: 'forex', payout: 99, basePrice: 153.250, decimalPlaces: 3, volatility: 0.035 },
-      { id: 'AUDUSD_OTC', name: 'AUD/USD (OTC)', category: 'forex', payout: 99, basePrice: 0.65800, decimalPlaces: 5, volatility: 0.00014 },
-      { id: 'USDCAD_OTC', name: 'USD/CAD (OTC)', category: 'forex', payout: 99, basePrice: 1.39200, decimalPlaces: 5, volatility: 0.00016 },
-      { id: 'USDCHF_OTC', name: 'USD/CHF (OTC)', category: 'forex', payout: 99, basePrice: 0.86700, decimalPlaces: 5, volatility: 0.00013 },
-      { id: 'EURJPY_OTC', name: 'EUR/JPY (OTC)', category: 'forex', payout: 99, basePrice: 166.450, decimalPlaces: 3, volatility: 0.038 },
-      { id: 'GBPJPY_OTC', name: 'GBP/JPY (OTC)', category: 'forex', payout: 99, basePrice: 198.900, decimalPlaces: 3, volatility: 0.045 },
-      { id: 'NZDUSD_OTC', name: 'NZD/USD (OTC)', category: 'forex', payout: 99, basePrice: 0.59600, decimalPlaces: 5, volatility: 0.00015 },
+      { id: 'EURUSD_OTC', name: 'EUR/USD (OTC)', category: 'forex', payout: 99, basePrice: 1.08860, decimalPlaces: 5, volatility: 0.00015, isRealFeed: true },
+      { id: 'GBPUSD_OTC', name: 'GBP/USD (OTC)', category: 'forex', payout: 99, basePrice: 1.30390, decimalPlaces: 5, volatility: 0.00018, isRealFeed: true },
+      { id: 'USDJPY_OTC', name: 'USD/JPY (OTC)', category: 'forex', payout: 99, basePrice: 160.944, decimalPlaces: 3, volatility: 0.035, isRealFeed: true },
+      { id: 'AUDUSD_OTC', name: 'AUD/USD (OTC)', category: 'forex', payout: 99, basePrice: 0.65800, decimalPlaces: 5, volatility: 0.00014, isRealFeed: true },
+      { id: 'USDCAD_OTC', name: 'USD/CAD (OTC)', category: 'forex', payout: 99, basePrice: 1.39200, decimalPlaces: 5, volatility: 0.00016, isRealFeed: true },
+      { id: 'USDCHF_OTC', name: 'USD/CHF (OTC)', category: 'forex', payout: 99, basePrice: 0.86700, decimalPlaces: 5, volatility: 0.00013, isRealFeed: true },
+      { id: 'EURJPY_OTC', name: 'EUR/JPY (OTC)', category: 'forex', payout: 99, basePrice: 166.450, decimalPlaces: 3, volatility: 0.038, isRealFeed: true },
+      { id: 'GBPJPY_OTC', name: 'GBP/JPY (OTC)', category: 'forex', payout: 99, basePrice: 198.900, decimalPlaces: 3, volatility: 0.045, isRealFeed: true },
+      { id: 'NZDUSD_OTC', name: 'NZD/USD (OTC)', category: 'forex', payout: 99, basePrice: 0.59600, decimalPlaces: 5, volatility: 0.00015, isRealFeed: true },
 
       // Commodities - Fixed 99% Return
-      { id: 'GOLD_OTC', name: 'Gold XAU/USD (OTC)', category: 'commodities', payout: 99, basePrice: 2748.80, decimalPlaces: 2, volatility: 0.65 },
-      { id: 'SILVER_OTC', name: 'Silver XAG/USD (OTC)', category: 'commodities', payout: 99, basePrice: 33.65, decimalPlaces: 2, volatility: 0.03 },
-      { id: 'BRENT_OTC', name: 'Crude Oil Brent (OTC)', category: 'commodities', payout: 99, basePrice: 73.20, decimalPlaces: 2, volatility: 0.06 },
+      { id: 'GOLD_OTC', name: 'Gold XAU/USD (OTC)', category: 'commodities', payout: 99, basePrice: 3804.80, decimalPlaces: 2, volatility: 0.65, isRealFeed: true },
+      { id: 'SILVER_OTC', name: 'Silver XAG/USD (OTC)', category: 'commodities', payout: 99, basePrice: 33.65, decimalPlaces: 2, volatility: 0.03, isRealFeed: true },
+      { id: 'BRENT_OTC', name: 'Crude Oil Brent (OTC)', category: 'commodities', payout: 99, basePrice: 87.97, decimalPlaces: 2, volatility: 0.06, isRealFeed: true },
 
       // Stock Market Indices - Fixed 99% Return
-      { id: 'US30_OTC', name: 'Wall Street 30 / Dow (OTC)', category: 'indices', payout: 99, basePrice: 42150.0, decimalPlaces: 1, volatility: 8.5 },
-      { id: 'SPX500_OTC', name: 'US 500 / S&P 500 (OTC)', category: 'indices', payout: 99, basePrice: 5740.0, decimalPlaces: 1, volatility: 1.2 },
-      { id: 'NAS100_OTC', name: 'US Tech 100 / NASDAQ (OTC)', category: 'indices', payout: 99, basePrice: 20120.0, decimalPlaces: 1, volatility: 4.8 },
+      { id: 'US30_OTC', name: 'Wall Street 30 / Dow (OTC)', category: 'indices', payout: 99, basePrice: 50735.17, decimalPlaces: 2, volatility: 8.5, isRealFeed: true },
+      { id: 'SPX500_OTC', name: 'US 500 / S&P 500 (OTC)', category: 'indices', payout: 99, basePrice: 7258.07, decimalPlaces: 2, volatility: 1.2, isRealFeed: true },
+      { id: 'NAS100_OTC', name: 'US Tech 100 / NASDAQ (OTC)', category: 'indices', payout: 99, basePrice: 24063.38, decimalPlaces: 2, volatility: 4.8, isRealFeed: true },
     ];
 
     const nowSeconds = Math.floor(Date.now() / 1000);
@@ -313,6 +314,41 @@ export class MarketEngine extends EventEmitter {
     }
   }
 
+  private rebaseSubMinuteCandles(state: AssetState, exactPrice: number) {
+    if (state.hasRebasedSubMinute || exactPrice <= 0) return;
+    state.hasRebasedSubMinute = true;
+    const dec = state.asset.decimalPlaces;
+
+    for (const tf of [5, 15, 30]) {
+      const history = state.timeframeCandles.get(tf);
+      const curr = state.timeframeCurrentCandle.get(tf);
+      const refClose = curr?.close || history?.[history.length - 1]?.close;
+      if (!refClose || refClose <= 0) continue;
+
+      const ratio = exactPrice / refClose;
+      if (history) {
+        for (const c of history) {
+          c.open = Number((c.open * ratio).toFixed(dec));
+          c.high = Number((c.high * ratio).toFixed(dec));
+          c.low = Number((c.low * ratio).toFixed(dec));
+          c.close = Number((c.close * ratio).toFixed(dec));
+        }
+      }
+      if (curr) {
+        curr.open = Number((curr.open * ratio).toFixed(dec));
+        curr.high = Number((curr.high * ratio).toFixed(dec));
+        curr.low = Number((curr.low * ratio).toFixed(dec));
+        curr.close = exactPrice;
+      }
+    }
+
+    const base5s = state.timeframeCurrentCandle.get(5);
+    if (base5s) {
+      state.currentCandle = base5s;
+      state.candles = state.timeframeCandles.get(5) || [];
+    }
+  }
+
   private setupBinanceIntegration() {
     this.binanceFeed.on('price', (data: { assetId: string; price: number; open: number; high: number; low: number; volume?: number; time: number }) => {
       const state = this.assets.get(data.assetId);
@@ -323,6 +359,7 @@ export class MarketEngine extends EventEmitter {
       state.asset.isRealFeed = true;
       state.lastRealTickAt = Date.now();
       state.lastRealPrice = formattedPrice;
+      this.rebaseSubMinuteCandles(state, formattedPrice);
 
       const nowSeconds = Math.floor(Date.now() / 1000);
       this.applyTick(state, formattedPrice, nowSeconds, data.volume || 0);
@@ -346,6 +383,7 @@ export class MarketEngine extends EventEmitter {
       state.asset.isRealFeed = true;
       state.lastRealTickAt = Date.now();
       state.lastRealPrice = formattedPrice;
+      this.rebaseSubMinuteCandles(state, formattedPrice);
 
       const nowSeconds = Math.floor(Date.now() / 1000);
       this.applyTick(state, formattedPrice, nowSeconds, data.volume || 0);
@@ -357,45 +395,93 @@ export class MarketEngine extends EventEmitter {
       });
       this.emit('candle_update', { assetId: state.asset.id, candle: { ...state.currentCandle } });
     });
+
+    this.liveMarketFeed.on('crypto_fallback_price', (data: { assetId: string; price: number; time: number }) => {
+      const state = this.assets.get(data.assetId);
+      if (!state) return;
+      // Only apply REST fallback when Binance WebSocket has not delivered a tick in the last 3s
+      if (this.binanceFeed.getConnected() && state.lastRealTickAt && Date.now() - state.lastRealTickAt < 3000) {
+        return;
+      }
+
+      const dec = state.asset.decimalPlaces;
+      const formattedPrice = Number(data.price.toFixed(dec));
+      state.asset.isRealFeed = true;
+      state.lastRealTickAt = Date.now();
+      state.lastRealPrice = formattedPrice;
+      this.rebaseSubMinuteCandles(state, formattedPrice);
+
+      const nowSeconds = Math.floor(Date.now() / 1000);
+      this.applyTick(state, formattedPrice, nowSeconds);
+
+      this.emit('tick', {
+        assetId: state.asset.id,
+        price: formattedPrice,
+        time: nowSeconds,
+      });
+      this.emit('candle_update', { assetId: state.asset.id, candle: { ...state.currentCandle } });
+    });
   }
 
   private async hydrateHistoricalMarketData() {
+    // Allow initial live quote polling to settle first so Yahoo isn't rate-limited on boot
+    await new Promise((r) => setTimeout(r, 1200));
     const tfToFetch = [60, 300, 900, 3600, 14400, 86400];
-    for (const [assetId, state] of this.assets.entries()) {
-      const isCrypto = state.asset.category === 'crypto';
-      const hasYahoo = Boolean(YAHOO_SYMBOL_MAP[assetId]);
-      if (!isCrypto && !hasYahoo) continue;
+    const entries = Array.from(this.assets.entries());
+    const batchSize = 4;
 
-      for (const tf of tfToFetch) {
-        try {
-          if (isCrypto) {
-            const candles = await fetchBinanceHistoricalCandles(assetId, tf, 120);
-            if (candles && candles.length > 1) {
-              const last = candles[candles.length - 1];
-              state.timeframeCandles.set(tf, candles.slice(0, -1));
-              state.timeframeCurrentCandle.set(tf, last);
-              state.asset.currentPrice = Number(last.close.toFixed(state.asset.decimalPlaces));
-              state.asset.isRealFeed = true;
-            }
-          } else if (hasYahoo) {
-            const res = await fetchYahooHistoricalCandles(assetId, tf);
-            if (res && res.candles.length > 1) {
-              const last = res.candles[res.candles.length - 1];
-              state.timeframeCandles.set(tf, res.candles.slice(0, -1));
-              state.timeframeCurrentCandle.set(tf, last);
-              const anchor = res.livePrice ? Number(res.livePrice.toFixed(state.asset.decimalPlaces)) : Number(last.close.toFixed(state.asset.decimalPlaces));
-              state.asset.currentPrice = anchor;
-              state.lastRealPrice = anchor;
-              if (res.change24h !== undefined) {
-                state.asset.change24h = res.change24h;
+    for (let i = 0; i < entries.length; i += batchSize) {
+      const batch = entries.slice(i, i + batchSize);
+      await Promise.allSettled(
+        batch.map(async ([assetId, state]) => {
+          const isCrypto = state.asset.category === 'crypto';
+          const hasYahoo = Boolean(YAHOO_SYMBOL_MAP[assetId]);
+          if (!isCrypto && !hasYahoo) return;
+
+          await Promise.allSettled(
+            tfToFetch.map(async (tf) => {
+              try {
+                if (isCrypto) {
+                  const candles = await fetchBinanceHistoricalCandles(assetId, tf, 120);
+                  if (candles && candles.length > 1) {
+                    const last = candles[candles.length - 1];
+                    state.timeframeCandles.set(tf, candles.slice(0, -1));
+                    state.timeframeCurrentCandle.set(tf, last);
+                    const anchor = Number(last.close.toFixed(state.asset.decimalPlaces));
+                    if (!state.lastRealTickAt) {
+                      state.asset.currentPrice = anchor;
+                      state.lastRealPrice = anchor;
+                      this.rebaseSubMinuteCandles(state, anchor);
+                    }
+                    state.asset.isRealFeed = true;
+                  }
+                } else if (hasYahoo) {
+                  const res = await fetchYahooHistoricalCandles(assetId, tf);
+                  if (res && res.candles.length > 1) {
+                    const last = res.candles[res.candles.length - 1];
+                    state.timeframeCandles.set(tf, res.candles.slice(0, -1));
+                    state.timeframeCurrentCandle.set(tf, last);
+                    const anchor = res.livePrice
+                      ? Number(res.livePrice.toFixed(state.asset.decimalPlaces))
+                      : Number(last.close.toFixed(state.asset.decimalPlaces));
+                    if (!state.lastRealTickAt) {
+                      state.asset.currentPrice = anchor;
+                      state.lastRealPrice = anchor;
+                      this.rebaseSubMinuteCandles(state, anchor);
+                    }
+                    if (res.change24h !== undefined) {
+                      state.asset.change24h = res.change24h;
+                    }
+                    state.asset.isRealFeed = true;
+                  }
+                }
+              } catch {
+                // keep deterministic fallback if remote API is unreachable
               }
-              state.asset.isRealFeed = true;
-            }
-          }
-        } catch {
-          // keep deterministic fallback if remote API is unreachable
-        }
-      }
+            })
+          );
+        })
+      );
     }
     console.log('✅ MarketEngine hydrated real historical OHLC & volume candles (1m–1D).');
   }
@@ -491,10 +577,9 @@ export class MarketEngine extends EventEmitter {
 
       const anchor = state.lastRealPrice;
       let newPrice: number;
-      if (anchor && state.asset.isRealFeed) {
-        const pull = (anchor - asset.currentPrice) * 0.35;
-        const microNoise = (Math.random() - 0.5) * volatility * 0.45;
-        newPrice = Number(Math.max(0.0001, asset.currentPrice + pull + microNoise).toFixed(dec));
+      if (anchor !== undefined && state.asset.isRealFeed) {
+        // Keep platform price locked 1:1 with the live market feed (no synthetic drift)
+        newPrice = anchor;
       } else {
         const delta = (Math.random() - 0.498) * volatility * 0.7;
         newPrice = Number(Math.max(0.0001, asset.currentPrice + delta).toFixed(dec));
