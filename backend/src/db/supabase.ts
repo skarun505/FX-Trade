@@ -532,7 +532,7 @@ export class SupabaseDb {
         let maxInr = Math.round(maxUsd * 95);
 
         // Clean integer INR milestones for standard named codes
-        if (row.code === 'GROW10K') { minInr = 10000; maxInr = 1000; }
+        if (row.code === 'FXT10K') { minInr = 10000; maxInr = 1000; }
         else if (row.code === 'GROW50K') { minInr = 50000; maxInr = 5000; }
         else if (row.code === 'GROW100K') { minInr = 100000; maxInr = 12000; }
         else if (row.code === 'GROW500K') { minInr = 500000; maxInr = 75000; }

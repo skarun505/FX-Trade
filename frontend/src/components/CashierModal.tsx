@@ -109,6 +109,23 @@ export const CashierModal: React.FC<CashierModalProps> = ({ isOpen, onClose, onO
   const [depositError, setDepositError] = useState<string | null>(null);
   const [depositSuccessData, setDepositSuccessData] = useState<{ reference: string; amount: number; transactionId?: string; rail?: string } | null>(null);
   const [realQrDataUrl, setRealQrDataUrl] = useState<string>('');
+  const [depositStep, setDepositStep] = useState<'DETAILS' | 'GATEWAY'>('DETAILS');
+  const [gatewayTimerSec, setGatewayTimerSec] = useState<number>(900);
+  const [gatewayOrderId, setGatewayOrderId] = useState<string>('');
+
+  useEffect(() => {
+    if (!isOpen || activeTab !== 'DEPOSIT') {
+      setDepositStep('DETAILS');
+    }
+  }, [isOpen, activeTab]);
+
+  useEffect(() => {
+    if (!isOpen || activeTab !== 'DEPOSIT' || depositStep !== 'GATEWAY' || depositSuccessData) return;
+    const timer = setInterval(() => {
+      setGatewayTimerSec((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [isOpen, activeTab, depositStep, depositSuccessData]);
 
   // Fetch live payment settings whenever modal is opened
   useEffect(() => {
@@ -300,6 +317,42 @@ Deposit Amount: ${curr.symbol}${numericDeposit.toLocaleString()} (${account.curr
       img.src = rawDataUrl;
     };
     reader.readAsDataURL(file);
+  };
+
+  const handleProceedToGateway = () => {
+    setDepositError(null);
+    if (numericDeposit <= 0) {
+      setDepositError('Please enter a valid deposit amount');
+      return;
+    }
+    const minDepositUSD = paymentSettings.minDepositUSD || 10;
+    const minDepositINR = Math.round(minDepositUSD * 95);
+    const depositINR = account.currency === 'INR' ? numericDeposit : depositAmountUSD * 95;
+    const cryptoMinINR = paymentSettings.cryptoMinINR || 100000;
+
+    if (depositAmountUSD < minDepositUSD - 0.01) {
+      setDepositError(
+        account.currency === 'INR'
+          ? `Minimum deposit is $${minDepositUSD} (₹${minDepositINR.toLocaleString()}).`
+          : `Minimum deposit is $${minDepositUSD}.`
+      );
+      return;
+    }
+
+    if (depositRail === 'CRYPTO' && depositINR <= cryptoMinINR) {
+      setDepositError(`Crypto deposit is only open for amounts above ₹${cryptoMinINR.toLocaleString()} (1 Lakh) and must be coordinated with our Support Team.`);
+      return;
+    }
+
+    setGatewayOrderId(`FXT-GW-${Math.floor(100000 + Math.random() * 900000)}`);
+    setGatewayTimerSec(900);
+    setDepositStep('GATEWAY');
+  };
+
+  const formatGatewayTimer = (sec: number) => {
+    const m = Math.floor(sec / 60).toString().padStart(2, '0');
+    const s = (sec % 60).toString().padStart(2, '0');
+    return `${m}:${s}`;
   };
 
   const handleSubmitDepositProof = async () => {
@@ -728,6 +781,8 @@ Deposit Amount: ${curr.symbol}${numericDeposit.toLocaleString()} (${account.curr
                   </div>
                 )}
 
+                {depositStep === 'DETAILS' ? (
+                  <>
                 {/* Step 1: Enter Any Amount (No 3-digit lock!) */}
                 <div>
                   <label className={`text-xs font-bold block mb-2 ${isLight ? 'text-slate-700' : 'text-gray-300'}`}>
@@ -795,7 +850,7 @@ Deposit Amount: ${curr.symbol}${numericDeposit.toLocaleString()} (${account.curr
                       type="text"
                       value={promoCodeInput}
                       onChange={(e) => setPromoCodeInput(e.target.value.toUpperCase())}
-                      placeholder="Enter promo code (e.g. GROW10K, WELCOME50)"
+                      placeholder="Enter promo code (e.g. FXT10K, WELCOME50)"
                       className={`flex-1 border rounded-2xl px-4 py-2.5 text-xs font-mono font-bold uppercase focus:outline-none ${
                         isLight 
                           ? 'bg-slate-50 border-slate-300 text-slate-900 placeholder-slate-400' 
@@ -892,6 +947,78 @@ Deposit Amount: ${curr.symbol}${numericDeposit.toLocaleString()} (${account.curr
                     </button>
                   </div>
                 </div>
+                  </>
+                ) : (
+                  <div className="space-y-4 animate-in fade-in duration-150">
+                    {/* Dedicated Payment Gateway Checkout Header + Live Countdown Timer */}
+                    <div className={`p-3.5 sm:p-4 rounded-2xl border flex flex-wrap items-center justify-between gap-3 ${
+                      isLight ? 'bg-slate-50 border-slate-200' : 'bg-[#10141f] border-[#293246]'
+                    }`}>
+                      <div className="flex items-center space-x-2.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDepositError(null);
+                            setDepositStep('DETAILS');
+                          }}
+                          className={`px-2.5 py-1.5 rounded-xl border text-xs font-bold transition ${
+                            isLight ? 'bg-white border-slate-300 text-slate-700 hover:bg-slate-100' : 'bg-[#182030] border-[#293246] text-gray-300 hover:text-white'
+                          }`}
+                        >
+                          ← Back
+                        </button>
+                        <div>
+                          <div className="flex items-center space-x-1.5">
+                            <ShieldCheck className="w-4 h-4 text-emerald-500" />
+                            <span className={`text-xs font-black uppercase tracking-wider ${isLight ? 'text-slate-900' : 'text-white'}`}>
+                              FX Trade Payment Gateway
+                            </span>
+                          </div>
+                          <div className="text-[10px] font-mono text-gray-400">
+                            Order Ref: <strong className="text-sky-400">{gatewayOrderId}</strong>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center space-x-2">
+                        <div className={`px-3 py-1.5 rounded-xl border font-mono text-xs font-black flex items-center space-x-1.5 ${
+                          gatewayTimerSec <= 60
+                            ? 'bg-rose-500/15 border-rose-500/40 text-rose-400 animate-pulse'
+                            : 'bg-amber-500/15 border-amber-500/30 text-amber-400'
+                        }`}>
+                          <Clock className="w-3.5 h-3.5" />
+                          <span>{gatewayTimerSec > 0 ? formatGatewayTimer(gatewayTimerSec) : 'EXPIRED'}</span>
+                        </div>
+                        {gatewayTimerSec === 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setGatewayTimerSec(900)}
+                            className="px-2.5 py-1.5 rounded-xl bg-emerald-500 text-slate-950 font-black text-[11px] flex items-center space-x-1"
+                          >
+                            <RefreshCw className="w-3 h-3" />
+                            <span>Refresh</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Payable Amount Summary */}
+                    <div className={`p-3.5 rounded-2xl border flex items-center justify-between ${
+                      isLight ? 'bg-emerald-50 border-emerald-200' : 'bg-emerald-500/10 border-emerald-500/30'
+                    }`}>
+                      <div>
+                        <span className="text-[11px] font-semibold text-gray-400 block">Payable Amount ({depositRail})</span>
+                        <span className="text-lg font-black text-emerald-400 mono-num">
+                          {curr.symbol}{numericDeposit.toLocaleString()} {curr.code}
+                        </span>
+                      </div>
+                      {appliedPromo && (
+                        <div className="text-right">
+                          <span className="text-[10px] text-amber-400 font-bold block">Promo {appliedPromo}</span>
+                          <span className="text-xs font-black text-amber-300">+{curr.symbol}{promoBonusAmount.toLocaleString()} Bonus</span>
+                        </div>
+                      )}
+                    </div>
 
                 {/* Step 3A: UPI Instant QR View */}
                 {depositRail === 'UPI' && (
@@ -959,8 +1086,38 @@ Deposit Amount: ${curr.symbol}${numericDeposit.toLocaleString()} (${account.curr
                         </div>
 
                         <p className={`text-[10px] leading-relaxed ${isLight ? 'text-slate-500' : 'text-gray-400'}`}>
-                          Scan the dynamic QR from any UPI App or transfer directly to the UPI ID above.
+                          Scan the dynamic QR from any UPI App or tap a recommended payment app below.
                         </p>
+                      </div>
+                    </div>
+
+                    {/* Recommended UPI Payment Apps */}
+                    <div className="pt-2 border-t border-white/10 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className={`text-[11px] font-bold uppercase tracking-wider ${isLight ? 'text-slate-600' : 'text-gray-300'}`}>
+                          Recommended Payment Apps
+                        </span>
+                        <span className="text-[10px] font-bold text-emerald-400">Instant • 0% Fee</span>
+                      </div>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        {[
+                          { name: 'Google Pay', tag: 'Recommended', color: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-400' },
+                          { name: 'PhonePe', tag: 'Fastest', color: 'border-purple-500/40 bg-purple-500/10 text-purple-300' },
+                          { name: 'Paytm', tag: 'Popular', color: 'border-sky-500/40 bg-sky-500/10 text-sky-300' },
+                          { name: 'BHIM UPI', tag: 'Official', color: 'border-amber-500/40 bg-amber-500/10 text-amber-300' },
+                        ].map((app) => {
+                          const upiDeepLink = `upi://pay?pa=${encodeURIComponent(activeUpiId)}&pn=${encodeURIComponent(paymentSettings.upiName || 'FX Trade')}&am=${numericDeposit}&cu=INR&tn=${encodeURIComponent(gatewayOrderId || 'FXTradeDeposit')}`;
+                          return (
+                            <a
+                              key={app.name}
+                              href={upiDeepLink}
+                              className={`p-2.5 rounded-xl border text-center transition hover:scale-[1.02] block ${app.color}`}
+                            >
+                              <div className="text-xs font-black">{app.name}</div>
+                              <div className="text-[9px] font-semibold opacity-80">{app.tag}</div>
+                            </a>
+                          );
+                        })}
                       </div>
                     </div>
                   </div>
@@ -1078,6 +1235,28 @@ Deposit Amount: ${curr.symbol}${numericDeposit.toLocaleString()} (${account.curr
                         <span>{paymentSettings.instructions}</span>
                       </div>
                     )}
+
+                    {/* Recommended Bank Transfer Modes & Apps */}
+                    <div className="pt-2 border-t border-white/10 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className={`text-[11px] font-bold uppercase tracking-wider ${isLight ? 'text-slate-600' : 'text-gray-300'}`}>
+                          Recommended Banking Apps &amp; Modes
+                        </span>
+                        <span className="text-[10px] font-bold text-sky-400">IMPS Recommended (24×7)</span>
+                      </div>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+                        {['HDFC Mobile', 'ICICI iMobile', 'SBI YONO', 'Axis Mobile'].map((bankApp) => (
+                          <div
+                            key={bankApp}
+                            className={`p-2 rounded-xl border text-[11px] font-bold ${
+                              isLight ? 'bg-white border-slate-200 text-slate-700' : 'bg-[#182030] border-[#293246] text-gray-200'
+                            }`}
+                          >
+                            {bankApp}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
                   </div>
                 )}
 
@@ -1218,6 +1397,8 @@ Deposit Amount: ${curr.symbol}${numericDeposit.toLocaleString()} (${account.curr
                     ⚡ Once an Admin or Desk Manager approves your payment, funds immediately reflect in your live trading balance.
                   </p>
                 </div>
+                  </div>
+                )}
               </div>
             )
           )}
@@ -1670,29 +1851,53 @@ Deposit Amount: ${curr.symbol}${numericDeposit.toLocaleString()} (${account.curr
             isLight ? 'bg-slate-50 border-slate-200' : 'bg-[#10141f] border-[#293246]'
           }`}>
             {activeTab === 'DEPOSIT' ? (
-              <div className="space-y-2">
-                <div className="flex justify-between items-center text-xs px-1">
-                  <span className={isLight ? 'text-slate-500' : 'text-gray-400'}>
-                    Total to Credit {appliedPromo ? `(+Bonus ${appliedPromo})` : ''}:
-                  </span>
-                  <span className="text-base font-black text-emerald-500 mono-num">
-                    {curr.symbol}{totalCreditedLocal.toLocaleString()}
-                  </span>
+              depositStep === 'DETAILS' ? (
+                <div className="space-y-2">
+                  <div className="flex justify-between items-center text-xs px-1">
+                    <span className={isLight ? 'text-slate-500' : 'text-gray-400'}>
+                      Total to Credit {appliedPromo ? `(+Bonus ${appliedPromo})` : ''}:
+                    </span>
+                    <span className="text-base font-black text-emerald-500 mono-num">
+                      {curr.symbol}{totalCreditedLocal.toLocaleString()}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={numericDeposit <= 0}
+                    onClick={handleProceedToGateway}
+                    className="w-full bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 disabled:opacity-50 text-slate-950 font-black py-3 sm:py-3.5 px-6 rounded-2xl shadow-xl shadow-emerald-500/20 transition transform active:scale-[0.99] flex items-center justify-center space-x-2 text-xs sm:text-sm"
+                  >
+                    <ShieldCheck className="w-4 h-4 sm:w-5 sm:h-5" />
+                    <span>Proceed to Payment Gateway ({depositRail}) →</span>
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  disabled={isSubmittingDeposit || numericDeposit <= 0}
-                  onClick={handleSubmitDepositProof}
-                  className="w-full bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 disabled:opacity-50 text-slate-950 font-black py-3 sm:py-3.5 px-6 rounded-2xl shadow-xl shadow-emerald-500/20 transition transform active:scale-[0.99] flex items-center justify-center space-x-2 text-xs sm:text-sm"
-                >
-                  <ShieldCheck className="w-4 h-4 sm:w-5 sm:h-5" />
-                  <span>
-                    {isSubmittingDeposit
-                      ? 'Submitting Deposit Proof...'
-                      : `Submit Deposit of ${curr.symbol}${numericDeposit.toLocaleString()} for Verification`}
-                  </span>
-                </button>
-              </div>
+              ) : (
+                <div className="space-y-2">
+                  <div className="flex justify-between items-center text-xs px-1">
+                    <span className={isLight ? 'text-slate-500' : 'text-gray-400'}>
+                      Total to Credit {appliedPromo ? `(+Bonus ${appliedPromo})` : ''}:
+                    </span>
+                    <span className="text-base font-black text-emerald-500 mono-num">
+                      {curr.symbol}{totalCreditedLocal.toLocaleString()}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={isSubmittingDeposit || numericDeposit <= 0 || gatewayTimerSec === 0}
+                    onClick={handleSubmitDepositProof}
+                    className="w-full bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 disabled:opacity-50 text-slate-950 font-black py-3 sm:py-3.5 px-6 rounded-2xl shadow-xl shadow-emerald-500/20 transition transform active:scale-[0.99] flex items-center justify-center space-x-2 text-xs sm:text-sm"
+                  >
+                    <ShieldCheck className="w-4 h-4 sm:w-5 sm:h-5" />
+                    <span>
+                      {gatewayTimerSec === 0
+                        ? 'Gateway Session Expired — Click Refresh Above'
+                        : isSubmittingDeposit
+                        ? 'Submitting Deposit Proof...'
+                        : `Confirm & Submit Payment Proof (${curr.symbol}${numericDeposit.toLocaleString()})`}
+                    </span>
+                  </button>
+                </div>
+              )
             ) : (
               <div className="space-y-2">
                 <div className="flex justify-between items-center text-xs px-1">

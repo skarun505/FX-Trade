@@ -4796,7 +4796,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = () => {
 
               <div>
                 <label className={`text-xs font-bold block mb-1 ${isLight ? 'text-slate-700' : 'text-gray-300'}`}>
-                  Coupon Code (e.g. GROW10K, VIP2026)
+                  Coupon Code (e.g. FXT10K, VIP2026)
                 </label>
                 <input
                   type="text"

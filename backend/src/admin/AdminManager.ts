@@ -774,7 +774,7 @@ export class AdminManager extends EventEmitter {
       },
       {
         id: 'cpn_10k',
-        code: 'GROW10K',
+        code: 'FXT10K',
         bonusPercentage: 5,
         minDepositINR: 10000,
         minDepositUSD: 105,
