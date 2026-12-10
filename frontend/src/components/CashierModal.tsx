@@ -850,7 +850,7 @@ Deposit Amount: ${curr.symbol}${numericDeposit.toLocaleString()} (${account.curr
                       type="text"
                       value={promoCodeInput}
                       onChange={(e) => setPromoCodeInput(e.target.value.toUpperCase())}
-                      placeholder="Enter promo code (e.g. FXT10K, WELCOME50)"
+                      placeholder="Enter promo code"
                       className={`flex-1 border rounded-2xl px-4 py-2.5 text-xs font-mono font-bold uppercase focus:outline-none ${
                         isLight 
                           ? 'bg-slate-50 border-slate-300 text-slate-900 placeholder-slate-400' 
