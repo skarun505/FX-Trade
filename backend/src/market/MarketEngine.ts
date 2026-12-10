@@ -291,11 +291,12 @@ export class MarketEngine extends EventEmitter {
         history.push({ ...curr });
         if (history.length > 300) history.shift();
 
+        const openPrice = curr.close;
         state.timeframeCurrentCandle.set(tf, {
           time: currentIntervalTime,
-          open: price,
-          high: price,
-          low: price,
+          open: openPrice,
+          high: Math.max(openPrice, price),
+          low: Math.min(openPrice, price),
           close: price,
           volume: volumeTick,
         });

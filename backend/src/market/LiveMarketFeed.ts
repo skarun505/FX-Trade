@@ -106,12 +106,33 @@ export async function fetchYahooHistoricalCandles(
       const c = quote.close?.[i];
       const v = quote.volume?.[i] ?? 0;
       if (o == null || h == null || l == null || c == null) continue;
+
+      const close = Number(c);
+      let open = Number(o);
+      let high = Number(h);
+      let low = Number(l);
+
+      // Yahoo Finance 1m/5m FX bars often return O===H===L===C (flat dashes).
+      // Chain open from previous candle's close while preserving exact market close.
+      const isFlatYahooBar = open === close && high === close && low === close;
+      if (isFlatYahooBar && candles.length > 0) {
+        const prevClose = candles[candles.length - 1].close;
+        open = prevClose;
+        const bodySpread = Math.abs(close - open);
+        const microWick = Math.max(bodySpread * 0.25, close * 0.00003);
+        high = Math.max(open, close) + microWick * 0.5;
+        low = Math.min(open, close) - microWick * 0.5;
+      } else {
+        high = Math.max(open, close, high);
+        low = Math.min(open, close, low);
+      }
+
       candles.push({
         time: timestamps[i],
-        open: Number(o),
-        high: Number(h),
-        low: Number(l),
-        close: Number(c),
+        open,
+        high,
+        low,
+        close,
         volume: Number(v) || 0,
       });
     }
