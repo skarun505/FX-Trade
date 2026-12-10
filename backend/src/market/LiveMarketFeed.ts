@@ -119,7 +119,7 @@ export async function fetchYahooHistoricalCandles(
         const prevClose = candles[candles.length - 1].close;
         open = prevClose;
         const bodySpread = Math.abs(close - open);
-        const microWick = Math.max(bodySpread * 0.25, close * 0.00003);
+        const microWick = Math.max(bodySpread * 0.35, close * 0.00008);
         high = Math.max(open, close) + microWick * 0.5;
         low = Math.min(open, close) - microWick * 0.5;
       } else {

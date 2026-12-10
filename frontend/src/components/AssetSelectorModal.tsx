@@ -17,9 +17,9 @@ export const AssetSelectorModal: React.FC<AssetSelectorModalProps> = ({ isOpen, 
     try {
       const raw = localStorage.getItem('fxtrade_favorites') || localStorage.getItem('quotex_favorites');
       const parsed = raw ? JSON.parse(raw) : null;
-      return Array.isArray(parsed) ? parsed : ['EURUSD_OTC', 'BTCUSDT', 'GOLD_OTC'];
+      return Array.isArray(parsed) ? parsed : ['EURUSD_OTC', 'GBPUSD_OTC', 'GOLD_OTC'];
     } catch {
-      return ['EURUSD_OTC', 'BTCUSDT', 'GOLD_OTC'];
+      return ['EURUSD_OTC', 'GBPUSD_OTC', 'GOLD_OTC'];
     }
   });
 
@@ -49,6 +49,10 @@ export const AssetSelectorModal: React.FC<AssetSelectorModalProps> = ({ isOpen, 
       return matchesCategory && matchesSearch;
     })
     .sort((a, b) => {
+      const catRank: Record<string, number> = { forex: 0, commodities: 1, crypto: 2, indices: 3 };
+      const aRank = catRank[a.category] ?? 9;
+      const bRank = catRank[b.category] ?? 9;
+      if (aRank !== bRank) return aRank - bRank;
       const aFav = safeFavorites.includes(a.id) ? 1 : 0;
       const bFav = safeFavorites.includes(b.id) ? 1 : 0;
       if (bFav !== aFav) return bFav - aFav;
@@ -100,7 +104,7 @@ export const AssetSelectorModal: React.FC<AssetSelectorModalProps> = ({ isOpen, 
           </div>
 
           <div className="flex space-x-1.5 overflow-x-auto pb-1 scrollbar-none">
-            {(['ALL', 'crypto', 'forex', 'commodities', 'indices'] as const).map((cat) => (
+            {(['ALL', 'forex', 'commodities', 'crypto', 'indices'] as const).map((cat) => (
               <button
                 key={cat}
                 onClick={() => setFilterCategory(cat)}

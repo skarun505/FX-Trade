@@ -167,17 +167,7 @@ export class MarketEngine extends EventEmitter {
       volatility: number;
       isRealFeed?: boolean;
     }> = [
-      // Major Crypto (Live Binance Stream) - Fixed 99% Return
-      { id: 'BTCUSDT', name: 'Bitcoin (BTC/USDT)', category: 'crypto', payout: 99, basePrice: 48800.00, decimalPlaces: 2, volatility: 22.0, isRealFeed: true },
-      { id: 'ETHUSDT', name: 'Ethereum (ETH/USDT)', category: 'crypto', payout: 99, basePrice: 2545.00, decimalPlaces: 2, volatility: 1.4, isRealFeed: true },
-      { id: 'SOLUSDT', name: 'Solana (SOL/USDT)', category: 'crypto', payout: 99, basePrice: 179.20, decimalPlaces: 2, volatility: 0.28, isRealFeed: true },
-      { id: 'BNBUSDT', name: 'BNB (BNB/USDT)', category: 'crypto', payout: 99, basePrice: 585.50, decimalPlaces: 2, volatility: 0.45, isRealFeed: true },
-      { id: 'DOGEUSDT', name: 'Dogecoin (DOGE/USDT)', category: 'crypto', payout: 99, basePrice: 0.1652, decimalPlaces: 4, volatility: 0.0008, isRealFeed: true },
-      { id: 'XRPUSDT', name: 'Ripple (XRP/USDT)', category: 'crypto', payout: 99, basePrice: 0.5280, decimalPlaces: 4, volatility: 0.0015, isRealFeed: true },
-      { id: 'ADAUSDT', name: 'Cardano (ADA/USDT)', category: 'crypto', payout: 99, basePrice: 0.3540, decimalPlaces: 4, volatility: 0.0012, isRealFeed: true },
-      { id: 'AVAXUSDT', name: 'Avalanche (AVAX/USDT)', category: 'crypto', payout: 99, basePrice: 26.80, decimalPlaces: 2, volatility: 0.08, isRealFeed: true },
-
-      // Forex OTC Currency Pairs - Fixed 99% Return
+      // 1st: Forex Currency Pairs - Fixed 99% Return
       { id: 'EURUSD_OTC', name: 'EUR/USD (OTC)', category: 'forex', payout: 99, basePrice: 1.08860, decimalPlaces: 5, volatility: 0.00015, isRealFeed: true },
       { id: 'GBPUSD_OTC', name: 'GBP/USD (OTC)', category: 'forex', payout: 99, basePrice: 1.30390, decimalPlaces: 5, volatility: 0.00018, isRealFeed: true },
       { id: 'USDJPY_OTC', name: 'USD/JPY (OTC)', category: 'forex', payout: 99, basePrice: 160.944, decimalPlaces: 3, volatility: 0.035, isRealFeed: true },
@@ -188,12 +178,22 @@ export class MarketEngine extends EventEmitter {
       { id: 'GBPJPY_OTC', name: 'GBP/JPY (OTC)', category: 'forex', payout: 99, basePrice: 198.900, decimalPlaces: 3, volatility: 0.045, isRealFeed: true },
       { id: 'NZDUSD_OTC', name: 'NZD/USD (OTC)', category: 'forex', payout: 99, basePrice: 0.59600, decimalPlaces: 5, volatility: 0.00015, isRealFeed: true },
 
-      // Commodities - Fixed 99% Return
+      // 2nd: Commodities - Fixed 99% Return
       { id: 'GOLD_OTC', name: 'Gold XAU/USD (OTC)', category: 'commodities', payout: 99, basePrice: 3804.80, decimalPlaces: 2, volatility: 0.65, isRealFeed: true },
       { id: 'SILVER_OTC', name: 'Silver XAG/USD (OTC)', category: 'commodities', payout: 99, basePrice: 33.65, decimalPlaces: 2, volatility: 0.03, isRealFeed: true },
       { id: 'BRENT_OTC', name: 'Crude Oil Brent (OTC)', category: 'commodities', payout: 99, basePrice: 87.97, decimalPlaces: 2, volatility: 0.06, isRealFeed: true },
 
-      // Stock Market Indices - Fixed 99% Return
+      // 3rd: Major Crypto (Live Binance Stream) - Fixed 99% Return
+      { id: 'BTCUSDT', name: 'Bitcoin (BTC/USDT)', category: 'crypto', payout: 99, basePrice: 48800.00, decimalPlaces: 2, volatility: 22.0, isRealFeed: true },
+      { id: 'ETHUSDT', name: 'Ethereum (ETH/USDT)', category: 'crypto', payout: 99, basePrice: 2545.00, decimalPlaces: 2, volatility: 1.4, isRealFeed: true },
+      { id: 'SOLUSDT', name: 'Solana (SOL/USDT)', category: 'crypto', payout: 99, basePrice: 179.20, decimalPlaces: 2, volatility: 0.28, isRealFeed: true },
+      { id: 'BNBUSDT', name: 'BNB (BNB/USDT)', category: 'crypto', payout: 99, basePrice: 585.50, decimalPlaces: 2, volatility: 0.45, isRealFeed: true },
+      { id: 'DOGEUSDT', name: 'Dogecoin (DOGE/USDT)', category: 'crypto', payout: 99, basePrice: 0.1652, decimalPlaces: 4, volatility: 0.0008, isRealFeed: true },
+      { id: 'XRPUSDT', name: 'Ripple (XRP/USDT)', category: 'crypto', payout: 99, basePrice: 0.5280, decimalPlaces: 4, volatility: 0.0015, isRealFeed: true },
+      { id: 'ADAUSDT', name: 'Cardano (ADA/USDT)', category: 'crypto', payout: 99, basePrice: 0.3540, decimalPlaces: 4, volatility: 0.0012, isRealFeed: true },
+      { id: 'AVAXUSDT', name: 'Avalanche (AVAX/USDT)', category: 'crypto', payout: 99, basePrice: 26.80, decimalPlaces: 2, volatility: 0.08, isRealFeed: true },
+
+      // 4th: Stock Market Indices - Fixed 99% Return
       { id: 'US30_OTC', name: 'Wall Street 30 / Dow (OTC)', category: 'indices', payout: 99, basePrice: 50735.17, decimalPlaces: 2, volatility: 8.5, isRealFeed: true },
       { id: 'SPX500_OTC', name: 'US 500 / S&P 500 (OTC)', category: 'indices', payout: 99, basePrice: 7258.07, decimalPlaces: 2, volatility: 1.2, isRealFeed: true },
       { id: 'NAS100_OTC', name: 'US Tech 100 / NASDAQ (OTC)', category: 'indices', payout: 99, basePrice: 24063.38, decimalPlaces: 2, volatility: 4.8, isRealFeed: true },

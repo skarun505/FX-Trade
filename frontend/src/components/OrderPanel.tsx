@@ -17,7 +17,7 @@ const DURATION_PRESETS = [
 
 export const OrderPanel: React.FC = () => {
   const { selectedAsset, placeTrade, account, theme, sentiment } = useTrading();
-  const [duration, setDuration] = useState<number>(30);
+  const [duration, setDuration] = useState<number>(60);
   const [confirmBeforeTrade, setConfirmBeforeTrade] = useState<boolean>(() => {
     try {
       return localStorage.getItem('fxt_confirm_trade') === 'true';
