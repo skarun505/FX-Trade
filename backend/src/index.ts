@@ -48,8 +48,9 @@ app.use(express.urlencoded({ limit: '256kb', extended: true }));
 // Global Layer 7 DDoS & Scraping Rate Limiter (300 requests/minute per IP)
 app.use('/api', securityFirewall.getGlobalApiLimiter());
 
-// Initialize Supabase connection
+// Initialize Supabase connection & daily keep-alive heartbeat
 SupabaseDb.init();
+SupabaseDb.startKeepAliveSchedule();
 
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server });

@@ -461,16 +461,6 @@ export const TradingProvider: React.FC<{ children: React.ReactNode }> = ({ child
                 setCandles((prev) => {
                   if (prev.length === 0) return [action.candle];
                   const last = prev[prev.length - 1];
-                  // Reject candle if its interval doesn't match the active
-                  // timeframe (guards against stale updates arriving late)
-                  if (prev.length >= 2) {
-                    const secondLast = prev[prev.length - 2];
-                    const candleWidth = last.time - secondLast.time;
-                    if (candleWidth > 0 && Math.abs(candleWidth - activeTfSec) > 1) {
-                      // History is from wrong timeframe — ignore until CANDLES_HISTORY arrives
-                      return prev;
-                    }
-                  }
                   if (last.time === action.candle.time) {
                     return [...prev.slice(0, -1), action.candle];
                   } else if (action.candle.time > last.time) {

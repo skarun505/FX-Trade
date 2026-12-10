@@ -22,6 +22,7 @@ interface AssetState {
   volatility: number;
   sentiment: Sentiment;
   lastRealTickAt?: number;
+  lastRealPrice?: number;
 }
 
 function createSeededRandom(seed: number) {
@@ -321,6 +322,7 @@ export class MarketEngine extends EventEmitter {
       const formattedPrice = Number(data.price.toFixed(dec));
       state.asset.isRealFeed = true;
       state.lastRealTickAt = Date.now();
+      state.lastRealPrice = formattedPrice;
 
       const nowSeconds = Math.floor(Date.now() / 1000);
       this.applyTick(state, formattedPrice, nowSeconds, data.volume || 0);
@@ -343,6 +345,7 @@ export class MarketEngine extends EventEmitter {
       const formattedPrice = Number(data.price.toFixed(dec));
       state.asset.isRealFeed = true;
       state.lastRealTickAt = Date.now();
+      state.lastRealPrice = formattedPrice;
 
       const nowSeconds = Math.floor(Date.now() / 1000);
       this.applyTick(state, formattedPrice, nowSeconds, data.volume || 0);
@@ -380,9 +383,9 @@ export class MarketEngine extends EventEmitter {
               const last = res.candles[res.candles.length - 1];
               state.timeframeCandles.set(tf, res.candles.slice(0, -1));
               state.timeframeCurrentCandle.set(tf, last);
-              if (res.livePrice) {
-                state.asset.currentPrice = Number(res.livePrice.toFixed(state.asset.decimalPlaces));
-              }
+              const anchor = res.livePrice ? Number(res.livePrice.toFixed(state.asset.decimalPlaces)) : Number(last.close.toFixed(state.asset.decimalPlaces));
+              state.asset.currentPrice = anchor;
+              state.lastRealPrice = anchor;
               if (res.change24h !== undefined) {
                 state.asset.change24h = res.change24h;
               }
@@ -479,15 +482,23 @@ export class MarketEngine extends EventEmitter {
     const nowSeconds = Math.floor(Date.now() / 1000);
 
     for (const state of this.assets.values()) {
-      if (state.asset.isRealFeed && state.lastRealTickAt && Date.now() - state.lastRealTickAt < 15000) {
+      const { asset, volatility } = state;
+      const dec = asset.decimalPlaces;
+      const hasFreshBinance = asset.category === 'crypto' && this.binanceFeed.getConnected() && state.lastRealTickAt && Date.now() - state.lastRealTickAt < 3000;
+      if (hasFreshBinance) {
         continue;
       }
 
-      const { asset, volatility } = state;
-      const dec = asset.decimalPlaces;
-
-      const delta = (Math.random() - 0.498) * volatility * 0.7;
-      const newPrice = Number(Math.max(0.0001, asset.currentPrice + delta).toFixed(dec));
+      const anchor = state.lastRealPrice;
+      let newPrice: number;
+      if (anchor && state.asset.isRealFeed) {
+        const pull = (anchor - asset.currentPrice) * 0.35;
+        const microNoise = (Math.random() - 0.5) * volatility * 0.45;
+        newPrice = Number(Math.max(0.0001, asset.currentPrice + pull + microNoise).toFixed(dec));
+      } else {
+        const delta = (Math.random() - 0.498) * volatility * 0.7;
+        newPrice = Number(Math.max(0.0001, asset.currentPrice + delta).toFixed(dec));
+      }
 
       this.applyTick(state, newPrice, nowSeconds);
 

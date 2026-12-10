@@ -738,5 +738,53 @@ export class SupabaseDb {
       return [];
     }
   }
+
+  // --- Daily Keep-Alive Heartbeat (prevents Supabase free-tier inactivity pause) ---
+  private static keepAliveTimer: NodeJS.Timeout | null = null;
+
+  public static async keepAlive(): Promise<boolean> {
+    if (!hasValidSupabaseConfig) return false;
+    try {
+      await supabase.from('users').select('id').limit(1);
+      const { error } = await supabase.from('transactions').upsert({
+        id: 'sys_daily_heartbeat',
+        user_id: 'system',
+        type: 'SYSTEM_SETTINGS',
+        amount: 0,
+        currency: 'INR',
+        amount_usd: 0,
+        status: 'ACTIVE',
+        payment_method: 'SYSTEM',
+        reference: 'DAILY_KEEPALIVE',
+        bank_details: {
+          lastPingAt: Date.now(),
+          date: new Date().toISOString().slice(0, 10),
+          status: 'ACTIVE',
+        },
+        created_at: new Date().toISOString(),
+      });
+      if (error) {
+        console.warn('[SUPABASE] Keep-alive heartbeat warning:', error.message);
+        return false;
+      }
+      console.log(`💚 [SUPABASE] Daily keep-alive heartbeat synced (${new Date().toISOString().slice(0, 10)})`);
+      return true;
+    } catch (err: any) {
+      console.warn('[SUPABASE] Keep-alive heartbeat error:', err.message);
+      return false;
+    }
+  }
+
+  public static startKeepAliveSchedule() {
+    if (!hasValidSupabaseConfig || this.keepAliveTimer) return;
+    setTimeout(() => {
+      this.keepAlive().catch(() => {});
+    }, 5000).unref();
+    // Run every 12 hours to guarantee daily activity
+    this.keepAliveTimer = setInterval(() => {
+      this.keepAlive().catch(() => {});
+    }, 12 * 60 * 60 * 1000);
+    this.keepAliveTimer.unref();
+  }
 }
 
