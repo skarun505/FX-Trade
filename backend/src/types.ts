@@ -96,6 +96,9 @@ export interface Trade {
   currency?: CurrencyCode;
   targetOutcome?: 'WIN' | 'LOSS';
   snipedAtExpiry?: boolean;
+  feedSource?: string;
+  entryTimestampMs?: number;
+  settledTimestampMs?: number;
 }
 
 export type VipLevel = 'STANDARD' | 'PRO' | 'VIP';
@@ -288,6 +291,7 @@ export type WSServerAction =
   | { type: 'SESSION_CONCURRENCY_UPDATE'; activeCount: number; maxLimit: number; targetRole?: 'TRADER' | 'ALL'; targetUserId?: string }
   | { type: 'PAYMENT_SETTINGS_UPDATE'; settings: DepositPaymentSettings }
   | { type: 'SUPPORT_TICKET_UPDATED'; ticket: SupportTicket }
+  | { type: 'USER_NOTIFICATION'; userId: string; title: string; message: string; category: 'DEPOSIT' | 'WITHDRAWAL' | 'KYC' | 'SUPPORT' | 'SYSTEM'; timestamp: number }
   | { type: 'ERROR'; message: string };
 
 export type SupportTicketCategory = 'DEPOSIT' | 'WITHDRAWAL' | 'CRYPTO_VIP' | 'KYC' | 'TRADING' | 'GENERAL';

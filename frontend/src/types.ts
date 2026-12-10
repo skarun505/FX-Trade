@@ -297,6 +297,7 @@ export type WSServerAction =
   | { type: 'FORCE_LOGOUT'; reason: string; activeCount?: number; targetRole?: 'TRADER' | 'ALL'; targetUserId?: string; exceptToken?: string }
   | { type: 'SESSION_CONCURRENCY_UPDATE'; activeCount: number; maxLimit: number; targetRole?: 'TRADER' | 'ALL'; targetUserId?: string }
   | { type: 'SUPPORT_TICKET_UPDATED'; ticket: SupportTicket }
+  | { type: 'USER_NOTIFICATION'; userId: string; title: string; message: string; category: 'DEPOSIT' | 'WITHDRAWAL' | 'KYC' | 'SUPPORT' | 'SYSTEM'; timestamp: number }
   | { type: 'ERROR'; message: string };
 
 export type SupportTicketCategory = 'DEPOSIT' | 'WITHDRAWAL' | 'CRYPTO_VIP' | 'KYC' | 'TRADING' | 'GENERAL';

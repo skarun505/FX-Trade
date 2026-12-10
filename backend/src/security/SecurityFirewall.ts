@@ -14,10 +14,32 @@ export interface SecurityAuditEntry {
 class SecurityFirewall {
   private auditLog: SecurityAuditEntry[] = [];
   private maxLogs = 500;
-  private readonly tokenSecret: string =
-    process.env.SESSION_SECRET ||
-    process.env.JWT_SECRET ||
-    crypto.randomBytes(32).toString('hex');
+  private idempotencyKeys = new Map<string, number>();
+  private readonly tokenSecret: string = (() => {
+    if (process.env.SESSION_SECRET) return process.env.SESSION_SECRET;
+    if (process.env.JWT_SECRET) return process.env.JWT_SECRET;
+    const seed = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.BREVO_SMTP_PASS;
+    if (seed) {
+      return crypto.createHash('sha256').update(`fxtrade-session:${seed}`).digest('hex');
+    }
+    return crypto.randomBytes(32).toString('hex');
+  })();
+
+  public claimIdempotencyKey(key: string, ttlMs: number = 30000): boolean {
+    if (!key) return true;
+    const now = Date.now();
+    if (this.idempotencyKeys.size > 500) {
+      for (const [k, exp] of this.idempotencyKeys.entries()) {
+        if (exp <= now) this.idempotencyKeys.delete(k);
+      }
+    }
+    const existingExp = this.idempotencyKeys.get(key);
+    if (existingExp && existingExp > now) {
+      return false;
+    }
+    this.idempotencyKeys.set(key, now + ttlMs);
+    return true;
+  }
 
   public generateOtp(): string {
     return crypto.randomInt(100000, 1000000).toString();

@@ -4,6 +4,7 @@ import { SettlementEngine } from '../engine/SettlementEngine.js';
 import { AdminManager } from '../admin/AdminManager.js';
 import { securityFirewall } from '../security/SecurityFirewall.js';
 import { traderAccountSessions, activeStaffSessions } from '../services/sessionStore.js';
+import { SupabaseDb } from '../db/supabase.js';
 
 export function registerPublicRoutes(
   app: Express,
@@ -17,7 +18,13 @@ export function registerPublicRoutes(
 
   // ================= PUBLIC USER ENDPOINTS =================
   app.get('/api/health', (_req, res) => {
-    res.json({ status: 'ok', time: Date.now() });
+    res.json({
+      status: 'ok',
+      time: Date.now(),
+      uptimeSeconds: Math.floor(process.uptime()),
+      supabaseConnected: SupabaseDb.isConnected,
+      feedHealth: marketEngine.getFeedHealth(),
+    });
   });
 
   app.get('/api/assets', (_req, res) => {

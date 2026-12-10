@@ -39,12 +39,26 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
 }) => {
   const {
     account,
+    tradeHistory,
     resetDemoBalance,
     theme,
     toggleTheme,
     isMuted,
     toggleMute,
   } = useTrading();
+
+  const settledTrades = (tradeHistory || []).filter((t) => t.status === 'WON' || t.status === 'LOST');
+  const wonTrades = settledTrades.filter((t) => t.status === 'WON').length;
+  const winRatePct = settledTrades.length > 0 ? Math.round((wonTrades / settledTrades.length) * 100) : 0;
+  const netPnl = settledTrades.reduce((sum, t) => {
+    if (t.status === 'WON') return sum + (t.profit ?? 0);
+    return sum - t.amount;
+  }, 0);
+  const assetStats: Record<string, number> = {};
+  for (const t of settledTrades) {
+    assetStats[t.assetId] = (assetStats[t.assetId] || 0) + (t.status === 'WON' ? (t.profit ?? 0) : -t.amount);
+  }
+  const bestAssetEntry = Object.entries(assetStats).sort((a, b) => b[1] - a[1])[0];
 
   const isLight = theme === 'light';
   const [copiedId, setCopiedId] = useState(false);
@@ -205,6 +219,34 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                 <span>{curr.flag} {curr.code} ({curr.symbol})</span>
                 <ChevronRight className="w-3.5 h-3.5" />
               </button>
+            </div>
+          </div>
+
+          {/* Trader Performance Analytics */}
+          <div className={`p-4 rounded-2xl border space-y-2.5 ${
+            isLight ? 'bg-slate-50 border-slate-200' : 'bg-[#10141f] border-[#252c40]'
+          }`}>
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400">Trader Performance</span>
+              <span className={`text-[11px] font-bold ${winRatePct >= 50 ? 'text-emerald-400' : 'text-amber-400'}`}>
+                {winRatePct}% Win Rate
+              </span>
+            </div>
+            <div className="grid grid-cols-3 gap-2 text-center">
+              <div className={`p-2 rounded-xl ${isLight ? 'bg-white' : 'bg-[#171c2b]'}`}>
+                <div className="text-[10px] text-gray-400">Trades</div>
+                <div className="text-xs font-extrabold">{settledTrades.length}</div>
+              </div>
+              <div className={`p-2 rounded-xl ${isLight ? 'bg-white' : 'bg-[#171c2b]'}`}>
+                <div className="text-[10px] text-gray-400">Net P&amp;L</div>
+                <div className={`text-xs font-extrabold ${netPnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                  {netPnl >= 0 ? '+' : ''}{formatCurrency(netPnl, account.currency)}
+                </div>
+              </div>
+              <div className={`p-2 rounded-xl ${isLight ? 'bg-white' : 'bg-[#171c2b]'}`}>
+                <div className="text-[10px] text-gray-400">Top Asset</div>
+                <div className="text-xs font-extrabold truncate">{bestAssetEntry ? bestAssetEntry[0].replace('_OTC', '') : '—'}</div>
+              </div>
             </div>
           </div>
 

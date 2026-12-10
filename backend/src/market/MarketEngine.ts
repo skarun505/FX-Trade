@@ -24,6 +24,7 @@ interface AssetState {
   lastRealTickAt?: number;
   lastRealPrice?: number;
   hasRebasedSubMinute?: boolean;
+  feedSource?: 'BINANCE_WS' | 'BINANCE_REST' | 'YAHOO_QUOTE' | 'SIMULATED';
 }
 
 function createSeededRandom(seed: number) {
@@ -359,6 +360,7 @@ export class MarketEngine extends EventEmitter {
       state.asset.isRealFeed = true;
       state.lastRealTickAt = Date.now();
       state.lastRealPrice = formattedPrice;
+      state.feedSource = 'BINANCE_WS';
       this.rebaseSubMinuteCandles(state, formattedPrice);
 
       const nowSeconds = Math.floor(Date.now() / 1000);
@@ -383,6 +385,7 @@ export class MarketEngine extends EventEmitter {
       state.asset.isRealFeed = true;
       state.lastRealTickAt = Date.now();
       state.lastRealPrice = formattedPrice;
+      state.feedSource = 'YAHOO_QUOTE';
       this.rebaseSubMinuteCandles(state, formattedPrice);
 
       const nowSeconds = Math.floor(Date.now() / 1000);
@@ -409,6 +412,7 @@ export class MarketEngine extends EventEmitter {
       state.asset.isRealFeed = true;
       state.lastRealTickAt = Date.now();
       state.lastRealPrice = formattedPrice;
+      state.feedSource = 'BINANCE_REST';
       this.rebaseSubMinuteCandles(state, formattedPrice);
 
       const nowSeconds = Math.floor(Date.now() / 1000);
@@ -600,6 +604,36 @@ export class MarketEngine extends EventEmitter {
 
   public getAssets(): Asset[] {
     return Array.from(this.assets.values()).map(s => ({ ...s.asset }));
+  }
+
+  public getAssetFeedSource(assetId: string): string {
+    return this.assets.get(assetId)?.feedSource || 'SIMULATED';
+  }
+
+  public getFeedHealth() {
+    const now = Date.now();
+    let realFeedAssets = 0;
+    let staleAssets = 0;
+    const sources: Record<string, number> = {};
+
+    for (const state of this.assets.values()) {
+      const src = state.feedSource || 'SIMULATED';
+      sources[src] = (sources[src] || 0) + 1;
+      if (state.asset.isRealFeed && state.lastRealTickAt) {
+        realFeedAssets++;
+        if (now - state.lastRealTickAt > 15000) staleAssets++;
+      } else {
+        staleAssets++;
+      }
+    }
+
+    return {
+      totalAssets: this.assets.size,
+      realFeedAssets,
+      staleAssets,
+      binanceWsConnected: this.binanceFeed.getConnected(),
+      sources,
+    };
   }
 
   public getAsset(id: string): Asset | undefined {

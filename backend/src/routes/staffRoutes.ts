@@ -456,6 +456,10 @@ export function registerStaffRoutes(
   });
   
   app.post('/api/admin/transactions/:id/approve', (req, res) => {
+    const idemKey = (req.headers['x-idempotency-key'] as string) || `tx_approve_${req.params.id}`;
+    if (!securityFirewall.claimIdempotencyKey(idemKey, 15000)) {
+      return res.status(409).json({ error: 'Transaction approval is already being processed.' });
+    }
     const result = adminManager.approveTransaction(req.params.id);
     if (!result.success) {
       return res.status(400).json({ error: result.error });
@@ -484,6 +488,14 @@ export function registerStaffRoutes(
         message,
         demoBalance: user.demoBalance,
         realBalance: user.realBalance,
+      });
+      sendToUser(user.id, {
+        type: 'USER_NOTIFICATION',
+        userId: user.id,
+        title: isDeposit ? 'Deposit Approved' : 'Withdrawal Approved',
+        message,
+        category: isDeposit ? 'DEPOSIT' : 'WITHDRAWAL',
+        timestamp: Date.now(),
       });
   
       // Automated Security Notification: Dispatch emails
@@ -527,6 +539,14 @@ export function registerStaffRoutes(
         realBalance: user.realBalance,
         activeAccountType: user.activeAccountType,
         currency: user.currency,
+      });
+      sendToUser(user.id, {
+        type: 'USER_NOTIFICATION',
+        userId: user.id,
+        title: `${result.transaction!.type === 'DEPOSIT' ? 'Deposit' : 'Withdrawal'} Rejected`,
+        message: reason ? `Reason: ${reason}` : 'Your transaction request was declined. Check your email or contact Support.',
+        category: result.transaction!.type === 'DEPOSIT' ? 'DEPOSIT' : 'WITHDRAWAL',
+        timestamp: Date.now(),
       });
   
       if (user.email) {
@@ -778,6 +798,16 @@ export function registerStaffRoutes(
         isKycVerified: result.user.isKycVerified,
         kycStatus: result.user.kycStatus,
       });
+      sendToUser(result.user.id, {
+        type: 'USER_NOTIFICATION',
+        userId: result.user.id,
+        title: isApproved ? 'KYC Verified' : 'KYC Verification Update',
+        message: isApproved
+          ? 'Your identity verification is complete. Full withdrawal limits are now unlocked.'
+          : `KYC needs attention: ${reason || 'Please re-submit clear identity documents.'}`,
+        category: 'KYC',
+        timestamp: Date.now(),
+      });
     }
   
     res.json(result);
@@ -803,6 +833,16 @@ export function registerStaffRoutes(
         currency: result.user.currency,
         isKycVerified: result.user.isKycVerified,
         kycStatus: result.user.kycStatus,
+      });
+      sendToUser(result.user.id, {
+        type: 'USER_NOTIFICATION',
+        userId: result.user.id,
+        title: isApproved ? 'KYC Verified' : 'KYC Verification Update',
+        message: isApproved
+          ? 'Your identity verification is complete. Full withdrawal limits are now unlocked.'
+          : `KYC needs attention: ${reason || 'Please re-submit clear identity documents.'}`,
+        category: 'KYC',
+        timestamp: Date.now(),
       });
     }
   
@@ -953,6 +993,10 @@ export function registerStaffRoutes(
   });
   
   app.post('/api/manager/transactions/:id/approve', (req: express.Request, res: express.Response) => {
+    const idemKey = (req.headers['x-idempotency-key'] as string) || `tx_approve_${req.params.id}`;
+    if (!securityFirewall.claimIdempotencyKey(idemKey, 15000)) {
+      return res.status(409).json({ error: 'Transaction approval is already being processed.' });
+    }
     const { actorName, actorId } = req.body;
     const result = adminManager.approveTransaction(String(req.params.id), {
       id: actorId || 'mgr_01',
@@ -977,6 +1021,14 @@ export function registerStaffRoutes(
         message: `${result.transaction!.type === 'DEPOSIT' ? 'Deposit' : 'Withdrawal'} of ${user.currency} ${(result.transaction!.amount * (user.currency === 'INR' ? 95 : 1)).toFixed(2)} has been approved and processed!`,
         demoBalance: user.demoBalance,
         realBalance: user.realBalance,
+      });
+      sendToUser(user.id, {
+        type: 'USER_NOTIFICATION',
+        userId: user.id,
+        title: result.transaction!.type === 'DEPOSIT' ? 'Deposit Approved' : 'Withdrawal Approved',
+        message: `${result.transaction!.type === 'DEPOSIT' ? 'Deposit' : 'Withdrawal'} of ${user.currency} ${(result.transaction!.amount * (user.currency === 'INR' ? 95 : 1)).toFixed(2)} has been approved and processed!`,
+        category: result.transaction!.type === 'DEPOSIT' ? 'DEPOSIT' : 'WITHDRAWAL',
+        timestamp: Date.now(),
       });
   
       // Automated Security Notification: Dispatch emails
@@ -1021,6 +1073,14 @@ export function registerStaffRoutes(
         realBalance: user.realBalance,
         activeAccountType: user.activeAccountType,
         currency: user.currency,
+      });
+      sendToUser(user.id, {
+        type: 'USER_NOTIFICATION',
+        userId: user.id,
+        title: `${result.transaction!.type === 'DEPOSIT' ? 'Deposit' : 'Withdrawal'} Rejected`,
+        message: reason ? `Reason: ${reason}` : 'Your transaction request was declined. Check your email or contact Support.',
+        category: result.transaction!.type === 'DEPOSIT' ? 'DEPOSIT' : 'WITHDRAWAL',
+        timestamp: Date.now(),
       });
   
       if (user.email) {

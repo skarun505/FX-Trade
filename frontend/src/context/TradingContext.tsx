@@ -631,6 +631,13 @@ export const TradingProvider: React.FC<{ children: React.ReactNode }> = ({ child
               }
               break;
 
+            case 'USER_NOTIFICATION':
+              if (!action.userId || !accountRef.current.id || action.userId === accountRef.current.id) {
+                showNotification(`🔔 ${action.title}: ${action.message}`);
+                if (!isMutedRef.current) sounds.playTradeWon();
+              }
+              break;
+
             case 'FORCE_LOGOUT': {
               const targetRole = action.targetRole || 'TRADER';
               const pathname = window.location.pathname;

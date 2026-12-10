@@ -4,17 +4,17 @@ import { Header } from './components/Header';
 import { TradingChart } from './components/TradingChart';
 import { OrderPanel } from './components/OrderPanel';
 import { TradesDrawer } from './components/TradesDrawer';
-import { AssetSelectorModal } from './components/AssetSelectorModal';
-import { LeaderboardModal } from './components/LeaderboardModal';
-import { CurrencySwitcherModal } from './components/CurrencySwitcherModal';
 import { TradeResultModal } from './components/TradeResultModal';
 import { MobileNavBar } from './components/MobileNavBar';
 import { LoginPage } from './components/LoginPage';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { KycModal } from './components/KycModal';
-import { ProfileModal } from './components/ProfileModal';
-import { LegalPages } from './components/LegalPages';
 
+const AssetSelectorModal = lazy(() => import('./components/AssetSelectorModal').then((m) => ({ default: m.AssetSelectorModal })));
+const LeaderboardModal = lazy(() => import('./components/LeaderboardModal').then((m) => ({ default: m.LeaderboardModal })));
+const CurrencySwitcherModal = lazy(() => import('./components/CurrencySwitcherModal').then((m) => ({ default: m.CurrencySwitcherModal })));
+const KycModal = lazy(() => import('./components/KycModal').then((m) => ({ default: m.KycModal })));
+const ProfileModal = lazy(() => import('./components/ProfileModal').then((m) => ({ default: m.ProfileModal })));
+const LegalPages = lazy(() => import('./components/LegalPages').then((m) => ({ default: m.LegalPages })));
 const CashierModal = lazy(() => import('./components/CashierModal').then((m) => ({ default: m.CashierModal })));
 const SupportChatModal = lazy(() => import('./components/SupportChatModal').then((m) => ({ default: m.SupportChatModal })));
 const AdminDashboard = lazy(() => import('./components/AdminDashboard').then((m) => ({ default: m.AdminDashboard })));
@@ -97,10 +97,12 @@ const MainLayout: React.FC = () => {
       />
 
       {/* Modals */}
-      <AssetSelectorModal
-        isOpen={isAssetModalOpen}
-        onClose={() => setIsAssetModalOpen(false)}
-      />
+      <Suspense fallback={null}>
+        <AssetSelectorModal
+          isOpen={isAssetModalOpen}
+          onClose={() => setIsAssetModalOpen(false)}
+        />
+      </Suspense>
 
       <ErrorBoundary fallbackTitle="Payment Cashier">
         <Suspense fallback={null}>
@@ -115,31 +117,33 @@ const MainLayout: React.FC = () => {
         </Suspense>
       </ErrorBoundary>
 
-      <LeaderboardModal
-        isOpen={isLeaderboardModalOpen}
-        onClose={() => setIsLeaderboardModalOpen(false)}
-      />
+      <Suspense fallback={null}>
+        <LeaderboardModal
+          isOpen={isLeaderboardModalOpen}
+          onClose={() => setIsLeaderboardModalOpen(false)}
+        />
 
-      <CurrencySwitcherModal
-        isOpen={isCurrencyModalOpen}
-        onClose={() => setIsCurrencyModalOpen(false)}
-      />
+        <CurrencySwitcherModal
+          isOpen={isCurrencyModalOpen}
+          onClose={() => setIsCurrencyModalOpen(false)}
+        />
 
-      {/* Aadhaar Identity KYC Modal */}
-      <KycModal
-        isOpen={isKycModalOpen}
-        onClose={() => setIsKycModalOpen(false)}
-      />
+        {/* Aadhaar Identity KYC Modal */}
+        <KycModal
+          isOpen={isKycModalOpen}
+          onClose={() => setIsKycModalOpen(false)}
+        />
 
-      {/* Trader Profile & Account Center Modal */}
-      <ProfileModal
-        isOpen={isProfileModalOpen}
-        onClose={() => setIsProfileModalOpen(false)}
-        onOpenKycModal={() => setIsKycModalOpen(true)}
-        onOpenCashierModal={() => setIsCashierModalOpen(true)}
-        onOpenCurrencyModal={() => setIsCurrencyModalOpen(true)}
-        onOpenSupportModal={() => setIsSupportModalOpen(true)}
-      />
+        {/* Trader Profile & Account Center Modal */}
+        <ProfileModal
+          isOpen={isProfileModalOpen}
+          onClose={() => setIsProfileModalOpen(false)}
+          onOpenKycModal={() => setIsKycModalOpen(true)}
+          onOpenCashierModal={() => setIsCashierModalOpen(true)}
+          onOpenCurrencyModal={() => setIsCurrencyModalOpen(true)}
+          onOpenSupportModal={() => setIsSupportModalOpen(true)}
+        />
+      </Suspense>
 
       {/* Trader Support Ticket & Live Chat Modal */}
       <ErrorBoundary fallbackTitle="Support Desk">
@@ -244,16 +248,32 @@ export const App: React.FC = () => {
 
   // ================= PUBLIC REGULATORY & LEGAL PAGES =================
   if (currentPath === '/privacy' || currentPath === '/privacy-policy') {
-    return <LegalPages initialTab="privacy" onBack={() => navigateTo(traderUser ? '/' : '/login')} />;
+    return (
+      <Suspense fallback={<div className="min-h-screen bg-[#0b0e16]" />}>
+        <LegalPages initialTab="privacy" onBack={() => navigateTo(traderUser ? '/' : '/login')} />
+      </Suspense>
+    );
   }
   if (currentPath === '/refund' || currentPath === '/refund-policy' || currentPath === '/returns') {
-    return <LegalPages initialTab="refund" onBack={() => navigateTo(traderUser ? '/' : '/login')} />;
+    return (
+      <Suspense fallback={<div className="min-h-screen bg-[#0b0e16]" />}>
+        <LegalPages initialTab="refund" onBack={() => navigateTo(traderUser ? '/' : '/login')} />
+      </Suspense>
+    );
   }
   if (currentPath === '/legal' || currentPath === '/legal-disclaimer') {
-    return <LegalPages initialTab="legal" onBack={() => navigateTo(traderUser ? '/' : '/login')} />;
+    return (
+      <Suspense fallback={<div className="min-h-screen bg-[#0b0e16]" />}>
+        <LegalPages initialTab="legal" onBack={() => navigateTo(traderUser ? '/' : '/login')} />
+      </Suspense>
+    );
   }
   if (currentPath === '/terms' || currentPath === '/terms-of-service') {
-    return <LegalPages initialTab="terms" onBack={() => navigateTo(traderUser ? '/' : '/login')} />;
+    return (
+      <Suspense fallback={<div className="min-h-screen bg-[#0b0e16]" />}>
+        <LegalPages initialTab="terms" onBack={() => navigateTo(traderUser ? '/' : '/login')} />
+      </Suspense>
+    );
   }
 
   // ================= 1. ADMIN PORTAL SLUG (/admin) =================

@@ -349,6 +349,8 @@ export class SettlementEngine extends EventEmitter {
         accountType: user.activeAccountType,
       } as any, user),
       snipedAtExpiry: false,
+      feedSource: this.marketEngine.getAssetFeedSource(asset.id),
+      entryTimestampMs: now,
     };
 
     this.activeTrades.set(trade.id, trade);
@@ -518,6 +520,7 @@ export class SettlementEngine extends EventEmitter {
     }
 
     trade.exitPrice = exitPrice;
+    trade.settledTimestampMs = Date.now();
 
     let won = false;
     let tie = false;

@@ -6,5 +6,16 @@ export default defineConfig({
   server: {
     port: 3000,
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          'react-vendor': ['react', 'react-dom'],
+          'charts-vendor': ['lightweight-charts'],
+          'icons-vendor': ['lucide-react'],
+        },
+      },
+    },
+  },
 });
 

@@ -92,6 +92,14 @@ export function registerSupportRoutes(
     }
 
     broadcastTicket(result.ticket);
+    sendToUser(result.ticket.userId, {
+      type: 'USER_NOTIFICATION',
+      userId: result.ticket.userId,
+      title: 'Support Ticket Updated',
+      message: `${result.ticket.subject} status changed to ${status}.`,
+      category: 'SUPPORT',
+      timestamp: Date.now(),
+    });
     res.json({ success: true, ticket: result.ticket });
   });
 
@@ -119,6 +127,14 @@ export function registerSupportRoutes(
     }
 
     broadcastTicket(result.ticket);
+    sendToUser(result.ticket.userId, {
+      type: 'USER_NOTIFICATION',
+      userId: result.ticket.userId,
+      title: 'Support Ticket Updated',
+      message: `${result.ticket.subject} status changed to ${status}.`,
+      category: 'SUPPORT',
+      timestamp: Date.now(),
+    });
     res.json({ success: true, ticket: result.ticket });
   };
 
@@ -141,6 +157,14 @@ export function registerSupportRoutes(
     }
 
     broadcastTicket(result.ticket);
+    sendToUser(result.ticket.userId, {
+      type: 'USER_NOTIFICATION',
+      userId: result.ticket.userId,
+      title: 'Support Ticket Updated',
+      message: `${result.ticket.subject} status changed to ${status}.`,
+      category: 'SUPPORT',
+      timestamp: Date.now(),
+    });
     res.json({ success: true, ticket: result.ticket });
   };
 

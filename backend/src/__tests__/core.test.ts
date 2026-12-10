@@ -230,3 +230,19 @@ describe('SupportManager', () => {
     assert.equal(reopened.ticket?.messages.length, 3);
   });
 });
+
+describe('Production Reliability & Feed Health', () => {
+  it('enforces idempotency keys to prevent duplicate approvals', () => {
+    const key = `test_tx_approve_${Date.now()}`;
+    assert.equal(securityFirewall.claimIdempotencyKey(key, 5000), true);
+    assert.equal(securityFirewall.claimIdempotencyKey(key, 5000), false);
+  });
+
+  it('reports live feed health summary across all 23 assets', () => {
+    const engine = new MarketEngine();
+    const health = engine.getFeedHealth();
+    assert.equal(health.totalAssets, 23);
+    assert.equal(typeof health.binanceWsConnected, 'boolean');
+    assert.ok(health.sources);
+  });
+});
