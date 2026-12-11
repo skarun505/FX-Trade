@@ -1338,28 +1338,6 @@ Deposit Amount: ${curr.symbol}${numericDeposit.toLocaleString()} (${account.curr
                         <span>{paymentSettings.instructions}</span>
                       </div>
                     )}
-
-                    {/* Recommended Bank Transfer Modes & Apps */}
-                    <div className="pt-2 border-t border-white/10 space-y-2">
-                      <div className="flex items-center justify-between">
-                        <span className={`text-[11px] font-bold uppercase tracking-wider ${isLight ? 'text-slate-600' : 'text-gray-300'}`}>
-                          Recommended Banking Apps &amp; Modes
-                        </span>
-                        <span className="text-[10px] font-bold text-sky-400">IMPS Recommended (24×7)</span>
-                      </div>
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
-                        {['HDFC Mobile', 'ICICI iMobile', 'SBI YONO', 'Axis Mobile'].map((bankApp) => (
-                          <div
-                            key={bankApp}
-                            className={`p-2 rounded-xl border text-[11px] font-bold ${
-                              isLight ? 'bg-white border-slate-200 text-slate-700' : 'bg-[#182030] border-[#293246] text-gray-200'
-                            }`}
-                          >
-                            {bankApp}
-                          </div>
-                        ))}
-                      </div>
-                    </div>
                   </div>
                 )}
 
