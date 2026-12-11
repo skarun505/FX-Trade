@@ -1091,34 +1091,145 @@ Deposit Amount: ${curr.symbol}${numericDeposit.toLocaleString()} (${account.curr
                       </div>
                     </div>
 
-                    {/* Recommended UPI Payment Apps */}
-                    <div className="pt-2 border-t border-white/10 space-y-2">
+                    {/* Proper Payment Gateway: Pay using UPI Apps + Other UPI Apps */}
+                    <div className="pt-3 border-t border-white/10 space-y-3">
                       <div className="flex items-center justify-between">
-                        <span className={`text-[11px] font-bold uppercase tracking-wider ${isLight ? 'text-slate-600' : 'text-gray-300'}`}>
-                          Recommended Payment Apps
+                        <span className={`text-[11px] font-black uppercase tracking-wider flex items-center space-x-1.5 ${isLight ? 'text-slate-700' : 'text-gray-200'}`}>
+                          <Smartphone className="w-3.5 h-3.5 text-emerald-400" />
+                          <span>Pay using UPI Apps</span>
                         </span>
-                        <span className="text-[10px] font-bold text-emerald-400">Instant • 0% Fee</span>
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                          Instant • 0% Fee
+                        </span>
                       </div>
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                        {[
-                          { name: 'Google Pay', tag: 'Recommended', color: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-400' },
-                          { name: 'PhonePe', tag: 'Fastest', color: 'border-purple-500/40 bg-purple-500/10 text-purple-300' },
-                          { name: 'Paytm', tag: 'Popular', color: 'border-sky-500/40 bg-sky-500/10 text-sky-300' },
-                          { name: 'BHIM UPI', tag: 'Official', color: 'border-amber-500/40 bg-amber-500/10 text-amber-300' },
-                        ].map((app) => {
-                          const upiDeepLink = `upi://pay?pa=${encodeURIComponent(activeUpiId)}&pn=${encodeURIComponent(paymentSettings.upiName || 'FX Trade')}&am=${numericDeposit}&cu=INR&tn=${encodeURIComponent(gatewayOrderId || 'FXTradeDeposit')}`;
-                          return (
+
+                      {(() => {
+                        const upiParams = `pa=${encodeURIComponent(activeUpiId)}&pn=${encodeURIComponent(paymentSettings.upiName || 'FX Trade')}&am=${numericDeposit}&cu=INR&tn=${encodeURIComponent(gatewayOrderId || 'FXTradeDeposit')}`;
+                        const genericUpiUrl = `upi://pay?${upiParams}`;
+                        const upiApps = [
+                          {
+                            name: 'Google Pay',
+                            sub: 'Recommended',
+                            href: `tez://upi/pay?${upiParams}`,
+                            fallback: genericUpiUrl,
+                            badgeClass: 'border-emerald-500/35 bg-emerald-500/10 hover:bg-emerald-500/20',
+                            logo: (
+                              <div className="w-8 h-8 rounded-xl bg-white flex items-center justify-center shadow-sm shrink-0">
+                                <svg viewBox="0 0 24 24" className="w-5 h-5">
+                                  <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.8-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8z" />
+                                  <path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-3l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.2 0-5.9-2.1-6.8-5H1.2v3.1C3.2 21.3 7.3 24 12 24z" />
+                                  <path fill="#FBBC05" d="M5.2 14.2c-.2-.7-.4-1.4-.4-2.2s.1-1.5.4-2.2V6.7H1.2C.4 8.3 0 10.1 0 12s.4 3.7 1.2 5.3l4-3.1z" />
+                                  <path fill="#EA4335" d="M12 4.8c1.8 0 3.4.6 4.6 1.8l3.5-3.5C18 1.1 15.2 0 12 0 7.3 0 3.2 2.7 1.2 6.7l4 3.1c.9-2.9 3.6-5 6.8-5z" />
+                                </svg>
+                              </div>
+                            ),
+                          },
+                          {
+                            name: 'PhonePe',
+                            sub: 'Fastest UPI',
+                            href: `phonepe://pay?${upiParams}`,
+                            fallback: genericUpiUrl,
+                            badgeClass: 'border-purple-500/35 bg-purple-500/10 hover:bg-purple-500/20',
+                            logo: (
+                              <div className="w-8 h-8 rounded-xl bg-[#5f259f] flex items-center justify-center shadow-sm shrink-0">
+                                <span className="text-white font-black text-sm leading-none">Pe</span>
+                              </div>
+                            ),
+                          },
+                          {
+                            name: 'Paytm',
+                            sub: 'Popular',
+                            href: `paytmmp://pay?${upiParams}`,
+                            fallback: genericUpiUrl,
+                            badgeClass: 'border-sky-500/35 bg-sky-500/10 hover:bg-sky-500/20',
+                            logo: (
+                              <div className="w-8 h-8 rounded-xl bg-[#00BAF2] flex items-center justify-center shadow-sm shrink-0">
+                                <span className="text-[#002970] font-black text-[10px] tracking-tighter">Paytm</span>
+                              </div>
+                            ),
+                          },
+                          {
+                            name: 'BHIM UPI',
+                            sub: 'NPCI Official',
+                            href: genericUpiUrl,
+                            fallback: genericUpiUrl,
+                            badgeClass: 'border-amber-500/35 bg-amber-500/10 hover:bg-amber-500/20',
+                            logo: (
+                              <div className="w-8 h-8 rounded-xl bg-white flex items-center justify-center shadow-sm shrink-0">
+                                <svg viewBox="0 0 24 24" className="w-5 h-5">
+                                  <polygon points="7,3 14,12 7,21" fill="#F47920" />
+                                  <polygon points="12,3 19,12 12,21" fill="#008C45" />
+                                </svg>
+                              </div>
+                            ),
+                          },
+                          {
+                            name: 'Amazon Pay',
+                            sub: 'UPI Wallet',
+                            href: genericUpiUrl,
+                            fallback: genericUpiUrl,
+                            badgeClass: 'border-orange-500/35 bg-orange-500/10 hover:bg-orange-500/20',
+                            logo: (
+                              <div className="w-8 h-8 rounded-xl bg-[#232F3E] flex items-center justify-center shadow-sm shrink-0">
+                                <span className="text-[#FF9900] font-black text-xs">aPay</span>
+                              </div>
+                            ),
+                          },
+                          {
+                            name: 'Other UPI Apps',
+                            sub: 'CRED • YONO • All',
+                            href: genericUpiUrl,
+                            fallback: genericUpiUrl,
+                            badgeClass: isLight
+                              ? 'border-slate-300 bg-white hover:bg-slate-100'
+                              : 'border-[#293246] bg-[#182030] hover:bg-[#1f293d]',
+                            logo: (
+                              <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-500 flex items-center justify-center shadow-sm shrink-0 text-slate-950">
+                                <QrCode className="w-4 h-4" />
+                              </div>
+                            ),
+                          },
+                        ];
+
+                        return (
+                          <>
+                            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                              {upiApps.map((app) => (
+                                <a
+                                  key={app.name}
+                                  href={app.href}
+                                  onClick={(e) => {
+                                    // On desktop browsers without custom URI handlers, also copy UPI ID for convenience
+                                    if (!/Android|iPhone|iPad/i.test(navigator.userAgent)) {
+                                      e.preventDefault();
+                                      handleCopyUpi();
+                                    }
+                                  }}
+                                  className={`p-2.5 rounded-xl border transition flex items-center space-x-2.5 text-left ${app.badgeClass}`}
+                                >
+                                  {app.logo}
+                                  <div className="min-w-0 flex-1">
+                                    <div className={`text-xs font-black truncate ${isLight ? 'text-slate-900' : 'text-white'}`}>
+                                      {app.name}
+                                    </div>
+                                    <div className="text-[10px] font-semibold text-gray-400 truncate">
+                                      {app.sub}
+                                    </div>
+                                  </div>
+                                </a>
+                              ))}
+                            </div>
+
                             <a
-                              key={app.name}
-                              href={upiDeepLink}
-                              className={`p-2.5 rounded-xl border text-center transition hover:scale-[1.02] block ${app.color}`}
+                              href={genericUpiUrl}
+                              className="w-full py-2.5 px-4 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-400 font-black text-xs flex items-center justify-center space-x-2 transition"
                             >
-                              <div className="text-xs font-black">{app.name}</div>
-                              <div className="text-[9px] font-semibold opacity-80">{app.tag}</div>
+                              <Smartphone className="w-4 h-4" />
+                              <span>Pay {curr.symbol}{numericDeposit.toLocaleString()} via Installed UPI App →</span>
                             </a>
-                          );
-                        })}
-                      </div>
+                          </>
+                        );
+                      })()}
                     </div>
                   </div>
                 )}
