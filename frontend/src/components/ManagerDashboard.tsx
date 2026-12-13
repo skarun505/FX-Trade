@@ -487,7 +487,7 @@ export const ManagerDashboard: React.FC<ManagerDashboardProps> = () => {
   const handleToggleCoupon = async (id: string, currentActive: boolean) => {
     try {
       await fetch(apiUrl(`/api/manager/coupons/${id}/toggle`), {
-        method: 'PATCH',
+        method: 'POST',
         headers: getManagerHeaders(),
         body: JSON.stringify({ isActive: !currentActive }),
       });
@@ -500,7 +500,10 @@ export const ManagerDashboard: React.FC<ManagerDashboardProps> = () => {
   const handleDeleteCoupon = async (id: string) => {
     if (!confirm('Are you sure you want to delete this promo coupon?')) return;
     try {
-      await fetch(apiUrl(`/api/manager/coupons/${id}`), { method: 'DELETE' });
+      await fetch(apiUrl(`/api/manager/coupons/${id}`), {
+        method: 'DELETE',
+        headers: getManagerHeaders(),
+      });
       fetchManagerData();
     } catch (e) {
       console.error(e);
