@@ -24,6 +24,8 @@ interface AssetState {
   lastRealTickAt?: number;
   lastRealPrice?: number;
   hasRebasedSubMinute?: boolean;
+  isMarketClosed?: boolean;
+  hasSeededClosedMarket?: boolean;
   feedSource?: 'BINANCE_WS' | 'BINANCE_REST' | 'YAHOO_QUOTE' | 'SIMULATED';
 }
 
@@ -377,25 +379,39 @@ export class MarketEngine extends EventEmitter {
   }
 
   private setupLiveMarketIntegration() {
-    this.liveMarketFeed.on('price', (data: { assetId: string; price: number; volume?: number; time: number }) => {
+    this.liveMarketFeed.on('price', (data: { assetId: string; price: number; volume?: number; time: number; marketTime?: number }) => {
       const state = this.assets.get(data.assetId);
       if (!state) return;
 
       const dec = state.asset.decimalPlaces;
       const formattedPrice = Number(data.price.toFixed(dec));
+      const nowSec = Math.floor(Date.now() / 1000);
+      const isClosed = data.marketTime ? nowSec - data.marketTime > 600 : false;
+      state.isMarketClosed = isClosed;
       state.asset.isRealFeed = true;
       state.lastRealTickAt = Date.now();
       state.lastRealPrice = formattedPrice;
       state.feedSource = 'YAHOO_QUOTE';
-      this.rebaseSubMinuteCandles(state, formattedPrice);
 
-      const nowSeconds = Math.floor(Date.now() / 1000);
-      this.applyTick(state, formattedPrice, nowSeconds, data.volume || 0);
+      if (isClosed) {
+        // On weekends/holidays when the exchange is closed, seed Friday's close once
+        // and let OTC tick volatility drive live candlesticks around that anchor.
+        if (!state.hasSeededClosedMarket) {
+          state.hasSeededClosedMarket = true;
+          this.rebaseSubMinuteCandles(state, formattedPrice);
+          this.applyTick(state, formattedPrice, nowSec, data.volume || 0);
+        }
+        return;
+      }
+
+      state.hasSeededClosedMarket = false;
+      this.rebaseSubMinuteCandles(state, formattedPrice);
+      this.applyTick(state, formattedPrice, nowSec, data.volume || 0);
 
       this.emit('tick', {
         assetId: state.asset.id,
         price: formattedPrice,
-        time: nowSeconds,
+        time: nowSec,
       });
       this.emit('candle_update', { assetId: state.asset.id, candle: { ...state.currentCandle } });
     });
@@ -582,8 +598,16 @@ export class MarketEngine extends EventEmitter {
 
       const anchor = state.lastRealPrice;
       let newPrice: number;
-      if (anchor !== undefined && state.asset.isRealFeed) {
-        // Keep platform price locked 1:1 with the live market feed (no synthetic drift)
+      if (state.isMarketClosed && anchor !== undefined) {
+        // Weekend / holiday OTC mode: smooth realistic volatility anchored near last exchange close
+        const pull = (anchor - asset.currentPrice) * 0.08;
+        const delta = (Math.random() - 0.495) * volatility * 0.9;
+        const raw = asset.currentPrice + pull + delta;
+        const minBound = anchor * 0.994;
+        const maxBound = anchor * 1.006;
+        newPrice = Number(Math.max(0.0001, Math.min(maxBound, Math.max(minBound, raw))).toFixed(dec));
+      } else if (anchor !== undefined && state.asset.isRealFeed) {
+        // Live market hours: keep platform price locked 1:1 with the live market feed
         newPrice = anchor;
       } else {
         const delta = (Math.random() - 0.498) * volatility * 0.7;

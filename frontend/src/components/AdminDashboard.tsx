@@ -159,7 +159,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = () => {
         localStorage.getItem('fxtrade_auth_token');
       await fetch(apiUrl('/api/auth/logout'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAdminHeaders(),
         body: JSON.stringify({ token }),
       });
     } catch {}
@@ -272,7 +272,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = () => {
     try {
       const res = await fetch(apiUrl(`/api/admin/users/${selectedTraderForRisk.id}/risk`), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAdminHeaders(),
         body: JSON.stringify({
           enabled: individualRiskEnabled,
           targetWinRate: individualWinRate,
@@ -305,7 +305,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = () => {
     try {
       const res = await fetch(apiUrl(`/api/admin/users/${selectedTraderForKyc.id}/kyc/review`), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAdminHeaders(),
         body: JSON.stringify({
           isApproved,
           reason,
@@ -370,7 +370,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = () => {
     try {
       const res = await fetch(apiUrl('/api/admin/payment/settings'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAdminHeaders(),
         body: JSON.stringify({
           bankName: editBankName.trim(),
           accountHolderName: editAccountHolderName.trim(),
@@ -484,7 +484,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = () => {
       const merged = { ...riskSettings, ...updates };
       const res = await fetch(apiUrl('/api/admin/risk/settings'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAdminHeaders(),
         body: JSON.stringify({ ...merged, actorName: 'Super Administrator' }),
       });
       const data = await res.json();
@@ -525,7 +525,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = () => {
     try {
       const res = await fetch(apiUrl(`/api/admin/users/${selectedUserForBalance.id}/set-balances`), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAdminHeaders(),
         body: JSON.stringify({
           realBalance: Number(directRealBalance),
           demoBalance: Number(directDemoBalance),
@@ -640,7 +640,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = () => {
     try {
       const res = await fetch(apiUrl(`/api/admin/users/${selectedUserForEdit.id}/update`), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAdminHeaders(),
         body: JSON.stringify(updates),
       });
       if (res.ok) {
@@ -661,7 +661,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = () => {
     try {
       const res = await fetch(apiUrl(`/api/admin/users/${selectedUserForPasswordReset.id}/reset-password`), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAdminHeaders(),
         body: JSON.stringify({ newPassword: resetPasswordValue.trim(), actorName: 'Super Admin' }),
       });
       const data = await res.json();
@@ -982,7 +982,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = () => {
     try {
       await fetch(apiUrl(`/api/admin/assets/${assetId}/payout`), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAdminHeaders(),
         body: JSON.stringify({ payout: val }),
       });
       showAdminToast(`✅ Payout for ${assetId} updated to +${val}% across all live clients!`);
@@ -995,7 +995,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = () => {
     try {
       const res = await fetch(apiUrl('/api/admin/assets/payout/bulk'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAdminHeaders(),
         body: JSON.stringify({ payout: payoutPct }),
       });
       const data = await res.json();
@@ -1030,7 +1030,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = () => {
     try {
       const res = await fetch(apiUrl('/api/auth/send-register-otp'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAdminHeaders(),
         body: JSON.stringify({
           name: newUserName.trim(),
           email: newUserEmail.trim(),
@@ -1072,7 +1072,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = () => {
     try {
       const res = await fetch(apiUrl('/api/auth/verify-register-otp'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAdminHeaders(),
         body: JSON.stringify({
           email: newUserEmail.trim(),
           otp: createOtpCode.trim(),

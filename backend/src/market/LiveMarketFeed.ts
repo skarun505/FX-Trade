@@ -245,6 +245,7 @@ export class LiveMarketFeed extends EventEmitter {
               price,
               volume: lastVol,
               time: Math.floor(Date.now() / 1000),
+              marketTime: typeof meta?.regularMarketTime === 'number' ? meta.regularMarketTime : undefined,
             });
           }
         } catch {

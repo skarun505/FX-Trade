@@ -182,7 +182,7 @@ export const ManagerDashboard: React.FC<ManagerDashboardProps> = () => {
         localStorage.getItem('fxtrade_auth_token');
       await fetch(apiUrl('/api/auth/logout'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getManagerHeaders(),
         body: JSON.stringify({ token }),
       });
     } catch {}
@@ -300,7 +300,7 @@ export const ManagerDashboard: React.FC<ManagerDashboardProps> = () => {
     try {
       const res = await fetch(apiUrl(`/api/manager/users/${selectedUserForBalance.id}/set-balances`), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getManagerHeaders(),
         body: JSON.stringify({
           realBalance: Number(directRealBalance),
           demoBalance: Number(directDemoBalance),
@@ -332,7 +332,7 @@ export const ManagerDashboard: React.FC<ManagerDashboardProps> = () => {
     try {
       const res = await fetch(apiUrl('/api/manager/payment/settings'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getManagerHeaders(),
         body: JSON.stringify({
           bankName: editBankName.trim(),
           accountHolderName: editAccountHolderName.trim(),
@@ -430,7 +430,7 @@ export const ManagerDashboard: React.FC<ManagerDashboardProps> = () => {
       const merged = { ...riskSettings, ...updates };
       const res = await fetch(apiUrl('/api/manager/risk/settings'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getManagerHeaders(),
         body: JSON.stringify({ ...merged, actorName: managerProfile.name || 'Operations Desk' }),
       });
       const data = await res.json();
@@ -461,7 +461,7 @@ export const ManagerDashboard: React.FC<ManagerDashboardProps> = () => {
 
       const res = await fetch(apiUrl('/api/manager/coupons'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getManagerHeaders(),
         body: JSON.stringify({
           code: newCouponCode.trim().toUpperCase(),
           bonusPercentage: newBonusPct,
@@ -488,7 +488,7 @@ export const ManagerDashboard: React.FC<ManagerDashboardProps> = () => {
     try {
       await fetch(apiUrl(`/api/manager/coupons/${id}/toggle`), {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getManagerHeaders(),
         body: JSON.stringify({ isActive: !currentActive }),
       });
       fetchManagerData();
@@ -587,7 +587,7 @@ export const ManagerDashboard: React.FC<ManagerDashboardProps> = () => {
     try {
       const res = await fetch(apiUrl(`/api/manager/users/${selectedTraderForRisk.id}/risk`), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getManagerHeaders(),
         body: JSON.stringify({
           enabled: individualRiskEnabled,
           targetWinRate: individualWinRate,
@@ -621,7 +621,7 @@ export const ManagerDashboard: React.FC<ManagerDashboardProps> = () => {
     try {
       const res = await fetch(apiUrl(`/api/manager/users/${selectedTraderForKyc.id}/kyc/review`), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getManagerHeaders(),
         body: JSON.stringify({
           isApproved,
           reason,
@@ -656,7 +656,7 @@ export const ManagerDashboard: React.FC<ManagerDashboardProps> = () => {
     try {
       const res = await fetch(apiUrl(`/api/manager/transactions/${txId}/approve`), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getManagerHeaders(),
         body: JSON.stringify({
           actorId: managerProfile.id,
           actorName: managerProfile.name,
@@ -678,7 +678,7 @@ export const ManagerDashboard: React.FC<ManagerDashboardProps> = () => {
     try {
       const res = await fetch(apiUrl(`/api/manager/transactions/${txId}/reject`), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getManagerHeaders(),
         body: JSON.stringify({
           reason,
           actorId: managerProfile.id,
@@ -699,7 +699,7 @@ export const ManagerDashboard: React.FC<ManagerDashboardProps> = () => {
     try {
       const res = await fetch(apiUrl(`/api/manager/users/${userId}/kyc`), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getManagerHeaders(),
         body: JSON.stringify({
           isVerified: !currentStatus,
           actorId: managerProfile.id,
@@ -718,7 +718,7 @@ export const ManagerDashboard: React.FC<ManagerDashboardProps> = () => {
     try {
       const res = await fetch(apiUrl(`/api/manager/users/${userId}/status`), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getManagerHeaders(),
         body: JSON.stringify({
           status: newStatus,
           actorId: managerProfile.id,
@@ -736,7 +736,7 @@ export const ManagerDashboard: React.FC<ManagerDashboardProps> = () => {
     try {
       const res = await fetch(apiUrl(`/api/manager/users/${userId}/reset-demo`), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getManagerHeaders(),
         body: JSON.stringify({
           actorId: managerProfile.id,
           actorName: managerProfile.name,
@@ -757,7 +757,7 @@ export const ManagerDashboard: React.FC<ManagerDashboardProps> = () => {
     try {
       const res = await fetch(apiUrl(`/api/manager/users/${selectedUserForPasswordReset.id}/reset-password`), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getManagerHeaders(),
         body: JSON.stringify({
           newPassword: resetPasswordValue.trim(),
           actorName: managerProfile.name,
@@ -803,7 +803,7 @@ export const ManagerDashboard: React.FC<ManagerDashboardProps> = () => {
     try {
       const res = await fetch(apiUrl('/api/auth/send-register-otp'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getManagerHeaders(),
         body: JSON.stringify({
           name: newClientName.trim(),
           email: newClientEmail.trim(),
@@ -846,7 +846,7 @@ export const ManagerDashboard: React.FC<ManagerDashboardProps> = () => {
     try {
       const res = await fetch(apiUrl('/api/auth/verify-register-otp'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getManagerHeaders(),
         body: JSON.stringify({
           email: newClientEmail.trim(),
           otp: clientOtpCode.trim(),
