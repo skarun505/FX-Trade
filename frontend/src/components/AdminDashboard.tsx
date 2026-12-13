@@ -244,6 +244,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = () => {
     setRevealedPasswords((prev) => ({ ...prev, [userId]: !prev[userId] }));
   };
 
+  const formatAdminPasswordDisplay = (pw?: string) => {
+    if (!pw) return 'Trader@2026';
+    if (pw.startsWith('scrypt:')) return 'Encrypted (Hashed)';
+    return pw;
+  };
+
   // New Coupon Modal State
   const [isCouponModalOpen, setIsCouponModalOpen] = useState(false);
     // Individual Risk Engine State
@@ -1697,7 +1703,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = () => {
                         <div className="flex items-center space-x-1.5 mt-1 text-xs font-mono">
                           <span className="text-[11px] text-gray-400 font-sans">Pass:</span>
                           <span className="font-bold text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/20">
-                            {revealedPasswords[u.id] ? (u.password || 'Trader@2026') : '••••••••'}
+                            {revealedPasswords[u.id] ? formatAdminPasswordDisplay(u.password) : '••••••••'}
                           </span>
                           <button
                             onClick={() => togglePasswordVisibility(u.id)}
@@ -1706,15 +1712,29 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = () => {
                           >
                             {revealedPasswords[u.id] ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                           </button>
+                          {!(u.password && u.password.startsWith('scrypt:')) && (
+                            <button
+                              onClick={() => {
+                                navigator.clipboard.writeText(u.password || 'Trader@2026');
+                                showAdminToast(`Copied password for ${u.name}`);
+                              }}
+                              title="Copy password"
+                              className="p-0.5 text-gray-400 hover:text-white"
+                            >
+                              <Copy className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                           <button
                             onClick={() => {
-                              navigator.clipboard.writeText(u.password || 'Trader@2026');
-                              showAdminToast(`Copied password for ${u.name}`);
+                              setSelectedUserForPasswordReset(u);
+                              setResetPasswordValue('');
+                              setResetPasswordSuccess(null);
                             }}
-                            title="Copy password"
-                            className="p-0.5 text-gray-400 hover:text-white"
+                            title="Change / Reset Password"
+                            className="px-1.5 py-0.5 rounded bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-400 text-[10px] font-bold flex items-center space-x-1 transition"
                           >
-                            <Copy className="w-3.5 h-3.5" />
+                            <Key className="w-2.5 h-2.5" />
+                            <span>Reset</span>
                           </button>
                         </div>
                       </div>
@@ -1884,7 +1904,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = () => {
                           <div className="flex items-center space-x-1.5 mt-1 text-[11px] font-mono">
                             <span className="text-gray-400 font-sans text-[10px]">Pass:</span>
                             <span className="font-bold text-amber-400 bg-amber-500/10 px-1.5 py-0.2 rounded border border-amber-500/20">
-                              {revealedPasswords[u.id] ? (u.password || 'Trader@2026') : '••••••••'}
+                              {revealedPasswords[u.id] ? formatAdminPasswordDisplay(u.password) : '••••••••'}
                             </span>
                             <button
                               onClick={() => togglePasswordVisibility(u.id)}
@@ -1893,15 +1913,29 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = () => {
                             >
                               {revealedPasswords[u.id] ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
                             </button>
+                            {!(u.password && u.password.startsWith('scrypt:')) && (
+                              <button
+                                onClick={() => {
+                                  navigator.clipboard.writeText(u.password || 'Trader@2026');
+                                  showAdminToast(`Copied password for ${u.name}`);
+                                }}
+                                title="Copy password"
+                                className="p-0.5 text-gray-400 hover:text-white"
+                              >
+                                <Copy className="w-3 h-3" />
+                              </button>
+                            )}
                             <button
                               onClick={() => {
-                                navigator.clipboard.writeText(u.password || 'Trader@2026');
-                                showAdminToast(`Copied password for ${u.name}`);
+                                setSelectedUserForPasswordReset(u);
+                                setResetPasswordValue('');
+                                setResetPasswordSuccess(null);
                               }}
-                              title="Copy password"
-                              className="p-0.5 text-gray-400 hover:text-white"
+                              title="Change / Reset Password"
+                              className="px-1.5 py-0.2 rounded bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-400 text-[10px] font-bold flex items-center space-x-1 transition"
                             >
-                              <Copy className="w-3 h-3" />
+                              <Key className="w-2.5 h-2.5" />
+                              <span>Reset</span>
                             </button>
                           </div>
                         </td>
@@ -6323,9 +6357,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = () => {
                   <div className={`p-2.5 rounded-xl border ${isLight ? 'bg-white border-slate-200' : 'bg-[#181c2b] border-[#262c3e]'}`}>
                     <span className="text-[10px] uppercase font-bold text-gray-400 block">Account Password</span>
                     <div className="flex items-center justify-between mt-1">
-                      <span className="font-mono font-black text-amber-400 tracking-wider">
+                      <span className="font-mono font-black text-amber-400 tracking-wider text-xs">
                         {revealedPasswords[selectedUserForDetails.id]
-                          ? (selectedUserForDetails.password || 'Trader@2026')
+                          ? formatAdminPasswordDisplay(selectedUserForDetails.password)
                           : '••••••••••••'}
                       </span>
                       <div className="flex items-center space-x-1">
@@ -6336,15 +6370,29 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = () => {
                         >
                           {revealedPasswords[selectedUserForDetails.id] ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                         </button>
+                        {!(selectedUserForDetails.password && selectedUserForDetails.password.startsWith('scrypt:')) && (
+                          <button
+                            onClick={() => {
+                              navigator.clipboard.writeText(selectedUserForDetails.password || 'Trader@2026');
+                              showAdminToast(`Copied password for ${selectedUserForDetails.name}`);
+                            }}
+                            className="p-1 text-gray-400 hover:text-white"
+                            title="Copy Password"
+                          >
+                            <Copy className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                         <button
                           onClick={() => {
-                            navigator.clipboard.writeText(selectedUserForDetails.password || 'Trader@2026');
-                            showAdminToast(`Copied password for ${selectedUserForDetails.name}`);
+                            setSelectedUserForPasswordReset(selectedUserForDetails);
+                            setResetPasswordValue('');
+                            setResetPasswordSuccess(null);
                           }}
-                          className="p-1 text-gray-400 hover:text-white"
-                          title="Copy Password"
+                          className="px-2 py-0.5 rounded bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-400 text-[10px] font-bold flex items-center space-x-1 transition"
+                          title="Change / Reset Password"
                         >
-                          <Copy className="w-3.5 h-3.5" />
+                          <Key className="w-3 h-3" />
+                          <span>Reset</span>
                         </button>
                       </div>
                     </div>
